@@ -16,6 +16,7 @@ export class TerminalManager {
     shell?: string
     cols?: number
     rows?: number
+    creatorId?: string
   }): Promise<TerminalSession> {
     console.log('[TerminalManager] Creating session with options:', options)
 
@@ -36,6 +37,7 @@ export class TerminalManager {
         cols,
         rows,
         status: 'active',
+        creator_id: options.creatorId || null,
       })
       .select()
       .single()

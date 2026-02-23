@@ -1,5 +1,5 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { createFileRoute, useNavigate, redirect, useRouter } from '@tanstack/react-router'
+import { useState, useEffect } from 'react'
 import { Terminal, ArrowRight, Check, Loader2 } from 'lucide-react'
 import { createTerminalSession } from '../../server/terminal-sessions'
 import { Button } from '#/components/ui/button'
@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from '#/components/ui/card'
 import { Badge } from '#/components/ui/badge'
+import { useAuth } from '#/contexts/AuthContext'
 
 export const Route = createFileRoute('/terminal/')({
   component: TerminalIndexPage,
@@ -18,7 +19,46 @@ export const Route = createFileRoute('/terminal/')({
 
 function TerminalIndexPage() {
   const navigate = useNavigate()
+  const router = useRouter()
   const [isCreating, setIsCreating] = useState(false)
+  const { auth: user, isAuthLoading } = useAuth()
+
+  // Redirect if not authenticated (client-side check)
+  useEffect(() => {
+    if (!isAuthLoading && !user) {
+      router.history.push('/')
+    }
+  }, [user, isAuthLoading, router])
+
+  // Show loading while checking auth
+  if (isAuthLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-lime-400 animate-spin" />
+      </div>
+    )
+  }
+
+  // Don't render if not authenticated (show message instead)
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center p-8">
+        <Card className="max-w-md border-slate-700/50">
+          <CardHeader>
+            <CardTitle>Authentication Required</CardTitle>
+            <CardDescription>
+              You need to sign in to create terminal sessions.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-gray-400">
+              Redirecting to home page...
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
 
   const handleCreateSession = async () => {
     setIsCreating(true)
@@ -27,6 +67,7 @@ function TerminalIndexPage() {
       const session = await createTerminalSession({
         cols: 80,
         rows: 24,
+        creatorId: user?.id,
       })
 
       navigate({ to: `/terminal/${session.id}` })

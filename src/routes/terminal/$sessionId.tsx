@@ -1,9 +1,11 @@
-import { createFileRoute, useParams, Link } from '@tanstack/react-router'
+import { createFileRoute, useParams, Link, useRouter } from '@tanstack/react-router'
 import { TerminalWrapper } from '../../components/TerminalWrapper'
-import { ArrowLeft, Share2, CheckCircle, Terminal } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, Share2, CheckCircle, Terminal, Loader2 } from 'lucide-react'
+import { useState, useEffect } from 'react'
 import { Button } from '#/components/ui/button'
 import { Badge } from '#/components/ui/badge'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/components/ui/card'
+import { useAuth } from '#/contexts/AuthContext'
 
 export const Route = createFileRoute('/terminal/$sessionId')({
   component: TerminalSessionPage,
@@ -11,7 +13,46 @@ export const Route = createFileRoute('/terminal/$sessionId')({
 
 function TerminalSessionPage() {
   const { sessionId } = useParams({ from: '/terminal/$sessionId' })
+  const router = useRouter()
   const [copied, setCopied] = useState(false)
+  const { auth: user, isAuthLoading } = useAuth()
+
+  // Redirect if not authenticated
+  useEffect(() => {
+    if (!isAuthLoading && !user) {
+      router.history.push('/')
+    }
+  }, [user, isAuthLoading, router])
+
+  // Show loading while checking auth
+  if (isAuthLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-lime-400 animate-spin" />
+      </div>
+    )
+  }
+
+  // Don't render if not authenticated
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center p-8">
+        <Card className="max-w-md border-slate-700/50">
+          <CardHeader>
+            <CardTitle>Authentication Required</CardTitle>
+            <CardDescription>
+              You need to sign in to view terminal sessions.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-gray-400">
+              Redirecting to home page...
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
 
   const shareUrl =
     typeof window !== 'undefined'

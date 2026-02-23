@@ -7,6 +7,7 @@ export interface TerminalSession {
   cols: number
   rows: number
   metadata: Record<string, any>
+  creator_id: string | null
 }
 
 export interface ChannelOutputMessage {

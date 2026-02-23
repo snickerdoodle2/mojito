@@ -4,8 +4,13 @@ import { getServerSupabaseClient } from '../lib/supabase-server'
 
 export const createTerminalSession = createServerFn({
   method: 'POST',
-}).handler(async (options?: { shell?: string; cols?: number; rows?: number }) => {
-  return await TerminalManager.createSession(options || {})
+}).handler(async (options?: { shell?: string; cols?: number; rows?: number; creatorId?: string }) => {
+  // Security check: require creatorId (user must be authenticated)
+  if (!options?.creatorId) {
+    throw new Error('Authentication required to create terminal sessions')
+  }
+
+  return await TerminalManager.createSession(options)
 })
 
 export const resizeTerminal = createServerFn({
