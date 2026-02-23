@@ -1,7 +1,9 @@
 import * as pty from 'node-pty'
 import { getServerSupabaseClient } from '../lib/supabase-server'
+import { getAuthenticatedSupabaseClient } from '../lib/supabase-auth-server'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import type { TerminalSession } from '../types/terminal'
+import { requireSessionOwnership } from '../lib/terminal-authorization'
 
 interface PtySession {
   pty: pty.IPty
@@ -17,10 +19,14 @@ export class TerminalManager {
     cols?: number
     rows?: number
     creatorId?: string
+    accessToken?: string
   }): Promise<TerminalSession> {
     console.log('[TerminalManager] Creating session with options:', options)
 
-    const supabase = getServerSupabaseClient()
+    // Use authenticated client if accessToken provided, otherwise use server client
+    const supabase = options.accessToken
+      ? getAuthenticatedSupabaseClient(options.accessToken)
+      : getServerSupabaseClient()
 
     // Try using just shell name without full path for better compatibility
     const shell = options.shell || 'bash'
@@ -56,26 +62,55 @@ export class TerminalManager {
     // Subscribe to input messages from clients
     try {
       await channel
-        .on('broadcast', { event: 'input' }, (payload) => {
+        .on('broadcast', { event: 'input' }, async (payload) => {
           const ptySession = activeSessions.get(session.id)
-          if (ptySession && payload.payload.data) {
+          if (!ptySession || !payload.payload.data) return
+
+          const { userId, accessToken } = payload.payload
+          if (!userId || !accessToken) {
+            console.warn(
+              '[TerminalManager] Input rejected: Missing authentication'
+            )
+            return
+          }
+
+          try {
+            // Only session owners can send input
+            await requireSessionOwnership(session.id, userId, accessToken)
             ptySession.pty.write(payload.payload.data)
+          } catch (error) {
+            console.warn(
+              '[TerminalManager] Input rejected:',
+              error instanceof Error ? error.message : 'Unauthorized'
+            )
           }
         })
         .on('broadcast', { event: 'resize' }, async (payload) => {
           const ptySession = activeSessions.get(session.id)
-          if (ptySession && payload.payload.cols && payload.payload.rows) {
-            ptySession.pty.resize(payload.payload.cols, payload.payload.rows)
+          if (!ptySession) return
+
+          const { userId, accessToken, cols, rows } = payload.payload
+          if (!userId || !accessToken || !cols || !rows) return
+
+          try {
+            // Only session owners can resize
+            await requireSessionOwnership(session.id, userId, accessToken)
+            ptySession.pty.resize(cols, rows)
 
             // Update database
             await supabase
               .from('terminal_sessions')
               .update({
-                cols: payload.payload.cols,
-                rows: payload.payload.rows,
+                cols,
+                rows,
                 updated_at: new Date().toISOString(),
               })
               .eq('id', session.id)
+          } catch (error) {
+            console.warn(
+              '[TerminalManager] Resize rejected:',
+              error instanceof Error ? error.message : 'Unauthorized'
+            )
           }
         })
         .subscribe()

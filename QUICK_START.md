@@ -42,6 +42,7 @@ Go to https://supabase.com → New Project
 In Supabase Dashboard → SQL Editor, paste and run:
 
 ```sql
+-- Terminal sessions table
 CREATE TABLE terminal_sessions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -50,13 +51,81 @@ CREATE TABLE terminal_sessions (
   shell TEXT DEFAULT '/bin/bash',
   cols INTEGER DEFAULT 80,
   rows INTEGER DEFAULT 24,
-  metadata JSONB DEFAULT '{}'::jsonb
+  metadata JSONB DEFAULT '{}'::jsonb,
+  creator_id UUID REFERENCES auth.users(id) ON DELETE CASCADE
 );
 
 CREATE INDEX idx_terminal_sessions_status ON terminal_sessions(status);
+CREATE INDEX idx_terminal_sessions_creator ON terminal_sessions(creator_id);
+
+-- Terminal permissions table for access control
+CREATE TABLE terminal_permissions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id UUID NOT NULL REFERENCES terminal_sessions(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  granted_by UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  permission_type TEXT NOT NULL DEFAULT 'read',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(session_id, user_id)
+);
+
+CREATE INDEX idx_terminal_permissions_session ON terminal_permissions(session_id);
+CREATE INDEX idx_terminal_permissions_user ON terminal_permissions(user_id);
+
+-- Enable Row Level Security
 ALTER TABLE terminal_sessions ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow all" ON terminal_sessions FOR ALL USING (true) WITH CHECK (true);
+ALTER TABLE terminal_permissions ENABLE ROW LEVEL SECURITY;
+
+-- RLS Policies for terminal_sessions
+CREATE POLICY "Users can view their own sessions"
+ON terminal_sessions FOR SELECT
+USING (auth.uid() = creator_id);
+
+CREATE POLICY "Users can view permitted sessions"
+ON terminal_sessions FOR SELECT
+USING (
+  EXISTS (
+    SELECT 1 FROM terminal_permissions
+    WHERE terminal_permissions.session_id = terminal_sessions.id
+    AND terminal_permissions.user_id = auth.uid()
+  )
+);
+
+CREATE POLICY "Users can create their own sessions"
+ON terminal_sessions FOR INSERT
+WITH CHECK (auth.uid() = creator_id);
+
+CREATE POLICY "Creators can update their sessions"
+ON terminal_sessions FOR UPDATE
+USING (auth.uid() = creator_id)
+WITH CHECK (auth.uid() = creator_id);
+
+CREATE POLICY "Creators can delete their sessions"
+ON terminal_sessions FOR DELETE
+USING (auth.uid() = creator_id);
+
+-- RLS Policies for terminal_permissions
+CREATE POLICY "Users can view permissions for their sessions"
+ON terminal_permissions FOR SELECT
+USING (
+  auth.uid() = user_id OR
+  auth.uid() IN (SELECT creator_id FROM terminal_sessions WHERE id = session_id)
+);
+
+CREATE POLICY "Session owners can grant permissions"
+ON terminal_permissions FOR INSERT
+WITH CHECK (
+  auth.uid() IN (SELECT creator_id FROM terminal_sessions WHERE id = session_id)
+);
+
+CREATE POLICY "Session owners can revoke permissions"
+ON terminal_permissions FOR DELETE
+USING (
+  auth.uid() IN (SELECT creator_id FROM terminal_sessions WHERE id = session_id)
+);
 ```
+
+**Note**: If you already have an existing `terminal_sessions` table, you can run the migration script at `supabase/migrations/add_access_control.sql` to add access control features.
 
 ### 3️⃣ Add Your Credentials
 

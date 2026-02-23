@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, redirect, useRouter } from '@tanstack/react-router'
 import { useState, useEffect } from 'react'
 import { Terminal, ArrowRight, Check, Loader2 } from 'lucide-react'
-import { createTerminalSession } from '../../server/terminal-sessions'
+import { createTerminalSession, testServerParams } from '../../server/terminal-sessions'
 import { Button } from '#/components/ui/button'
 import {
   Card,
@@ -12,6 +12,7 @@ import {
 } from '#/components/ui/card'
 import { Badge } from '#/components/ui/badge'
 import { useAuth } from '#/contexts/AuthContext'
+import { supabase } from '#/lib/supabase'
 
 export const Route = createFileRoute('/terminal/')({
   component: TerminalIndexPage,
@@ -60,20 +61,79 @@ function TerminalIndexPage() {
     )
   }
 
+  const testAuth = async () => {
+    console.log('=== AUTH TEST ===')
+    console.log('1. User from context:', user)
+    const { data, error } = await supabase.auth.getSession()
+    console.log('2. Session from Supabase:', data.session)
+    console.log('3. Has access token:', !!data.session?.access_token)
+    console.log('4. User ID:', data.session?.user?.id)
+    console.log('5. Error:', error)
+
+    // Test server function parameter passing
+    if (data.session?.access_token && user?.id) {
+      console.log('6. Testing server function params...')
+      try {
+        const result = await testServerParams({
+          data: {
+            userId: user.id,
+            accessToken: data.session.access_token,
+          },
+        })
+        console.log('7. Server received:', result)
+      } catch (err) {
+        console.error('8. Server test failed:', err)
+      }
+    }
+
+    alert('Check console for auth info')
+  }
+
   const handleCreateSession = async () => {
     setIsCreating(true)
 
     try {
-      const session = await createTerminalSession({
-        cols: 80,
-        rows: 24,
-        creatorId: user?.id,
+      // Debug: Check user state
+      console.log('[handleCreateSession] User:', { id: user?.id, email: user?.email })
+
+      // Get access token
+      const {
+        data: { session: authSession },
+        error: sessionError,
+      } = await supabase.auth.getSession()
+
+      console.log('[handleCreateSession] Auth session:', {
+        hasSession: !!authSession,
+        hasToken: !!authSession?.access_token,
+        error: sessionError,
       })
 
+      if (!authSession?.access_token) {
+        throw new Error('No access token available. Please sign in again.')
+      }
+
+      if (!user?.id) {
+        throw new Error('No user ID available. Please sign in again.')
+      }
+
+      console.log('[handleCreateSession] Creating session with auth...')
+
+      const session = await createTerminalSession({
+        data: {
+          cols: 80,
+          rows: 24,
+          userId: user.id,
+          accessToken: authSession.access_token,
+        },
+      })
+
+      console.log('[handleCreateSession] Session created:', session.id)
       navigate({ to: `/terminal/${session.id}` })
     } catch (error) {
       console.error('Failed to create session:', error)
-      alert('Failed to create terminal session. Please try again.')
+      alert(
+        `Failed to create terminal session: ${error instanceof Error ? error.message : 'Unknown error'}`
+      )
       setIsCreating(false)
     }
   }
@@ -124,25 +184,35 @@ function TerminalIndexPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button
-              onClick={handleCreateSession}
-              disabled={isCreating}
-              variant="gradient"
-              size="lg"
-              className="w-full sm:w-auto"
-            >
-              {isCreating ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  Creating Session...
-                </>
-              ) : (
-                <>
-                  Create Terminal Session
-                  <ArrowRight className="w-5 h-5" />
-                </>
-              )}
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                onClick={handleCreateSession}
+                disabled={isCreating}
+                variant="gradient"
+                size="lg"
+                className="flex-1 sm:flex-initial"
+              >
+                {isCreating ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    Creating Session...
+                  </>
+                ) : (
+                  <>
+                    Create Terminal Session
+                    <ArrowRight className="w-5 h-5" />
+                  </>
+                )}
+              </Button>
+              <Button
+                onClick={testAuth}
+                variant="outline"
+                size="lg"
+                className="hidden sm:inline-flex"
+              >
+                Test Auth
+              </Button>
+            </div>
           </CardContent>
         </Card>
 

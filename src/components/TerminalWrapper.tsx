@@ -9,12 +9,16 @@ interface TerminalWrapperProps {
   sessionId?: string
   autoCreate?: boolean
   readOnly?: boolean
+  userId: string
+  accessToken: string
 }
 
 export function TerminalWrapper({
   sessionId,
   autoCreate = false,
   readOnly = false,
+  userId,
+  accessToken,
 }: TerminalWrapperProps) {
   const terminalRef = useRef<TerminalHandle>(null)
   const [isClosed, setIsClosed] = useState(false)
@@ -41,6 +45,9 @@ export function TerminalWrapper({
       autoCreate,
       onOutput: handleOutput,
       onClose: handleClose,
+      userId,
+      accessToken,
+      readOnly,
     })
 
   // Flush buffered input

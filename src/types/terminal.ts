@@ -10,6 +10,23 @@ export interface TerminalSession {
   creator_id: string | null
 }
 
+export interface TerminalSessionWithAccess extends TerminalSession {
+  accessLevel: 'owner' | 'read'
+}
+
+export interface TerminalPermission {
+  id: string
+  session_id: string
+  user_id: string
+  granted_by: string
+  permission_type: 'read'
+  created_at: string
+  user_profiles?: {
+    username: string
+    avatar_url: string | null
+  }
+}
+
 export interface ChannelOutputMessage {
   type: 'output'
   data: string

@@ -1,11 +1,15 @@
 import { createFileRoute, useParams, Link, useRouter } from '@tanstack/react-router'
 import { TerminalWrapper } from '../../components/TerminalWrapper'
-import { ArrowLeft, Share2, CheckCircle, Terminal, Loader2 } from 'lucide-react'
+import { TerminalInvitations } from '../../components/TerminalInvitations'
+import { ArrowLeft, Share2, CheckCircle, Terminal, Loader2, Lock } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { Button } from '#/components/ui/button'
 import { Badge } from '#/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/components/ui/card'
 import { useAuth } from '#/contexts/AuthContext'
+import { supabase } from '#/lib/supabase'
+import { getTerminalSession } from '#/server/terminal-sessions'
+import type { TerminalSessionWithAccess } from '#/types/terminal'
 
 export const Route = createFileRoute('/terminal/$sessionId')({
   component: TerminalSessionPage,
@@ -16,6 +20,10 @@ function TerminalSessionPage() {
   const router = useRouter()
   const [copied, setCopied] = useState(false)
   const { auth: user, isAuthLoading } = useAuth()
+  const [session, setSession] = useState<TerminalSessionWithAccess | null>(null)
+  const [accessToken, setAccessToken] = useState<string | null>(null)
+  const [sessionLoading, setSessionLoading] = useState(true)
+  const [sessionError, setSessionError] = useState<string | null>(null)
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -24,8 +32,46 @@ function TerminalSessionPage() {
     }
   }, [user, isAuthLoading, router])
 
-  // Show loading while checking auth
-  if (isAuthLoading) {
+  // Fetch session and check access
+  useEffect(() => {
+    const fetchSession = async () => {
+      if (!user?.id) return
+
+      try {
+        const {
+          data: { session: authSession },
+        } = await supabase.auth.getSession()
+
+        if (!authSession?.access_token) {
+          throw new Error('No access token available')
+        }
+
+        setAccessToken(authSession.access_token)
+
+        const sessionData = await getTerminalSession({
+          sessionId,
+          userId: user.id,
+          accessToken: authSession.access_token,
+        })
+
+        setSession(sessionData)
+      } catch (err) {
+        console.error('Failed to fetch session:', err)
+        setSessionError(
+          err instanceof Error ? err.message : 'Failed to load session'
+        )
+      } finally {
+        setSessionLoading(false)
+      }
+    }
+
+    if (!isAuthLoading && user) {
+      fetchSession()
+    }
+  }, [user, isAuthLoading, sessionId])
+
+  // Show loading while checking auth or session
+  if (isAuthLoading || sessionLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center">
         <Loader2 className="w-8 h-8 text-lime-400 animate-spin" />
@@ -33,26 +79,30 @@ function TerminalSessionPage() {
     )
   }
 
-  // Don't render if not authenticated
-  if (!user) {
+  // Show error if session fetch failed
+  if (sessionError || !session || !accessToken || !user) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center p-8">
         <Card className="max-w-md border-slate-700/50">
           <CardHeader>
-            <CardTitle>Authentication Required</CardTitle>
+            <CardTitle>Access Denied</CardTitle>
             <CardDescription>
-              You need to sign in to view terminal sessions.
+              {sessionError || 'You do not have access to this terminal session.'}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-gray-400">
-              Redirecting to home page...
-            </p>
+            <Link to="/terminal">
+              <Button variant="gradient" className="w-full">
+                <ArrowLeft className="w-4 h-4" />
+                Back to Terminal
+              </Button>
+            </Link>
           </CardContent>
         </Card>
       </div>
     )
   }
+
 
   const shareUrl =
     typeof window !== 'undefined'
@@ -89,9 +139,12 @@ function TerminalSessionPage() {
             <div>
               <h1 className="text-lg font-semibold text-white flex items-center gap-2">
                 Terminal Session
-                <Badge variant="success" className="animate-pulse">
-                  Connected
-                </Badge>
+                {session.accessLevel === 'read' && (
+                  <Badge variant="warning" className="flex items-center gap-1">
+                    <Lock className="w-3 h-3" />
+                    Read-Only
+                  </Badge>
+                )}
               </h1>
               <p className="text-xs text-gray-500 font-mono">
                 {sessionId.slice(0, 8)}...
@@ -120,11 +173,29 @@ function TerminalSessionPage() {
         </Button>
       </div>
 
-      {/* Terminal */}
-      <div className="flex-1 overflow-hidden p-4">
-        <div className="h-full rounded-xl border border-slate-700/50 overflow-hidden shadow-2xl bg-slate-950">
-          <TerminalWrapper sessionId={sessionId} autoCreate={false} />
+      {/* Terminal and Invitations */}
+      <div className="flex-1 overflow-hidden p-4 flex gap-4">
+        {/* Terminal */}
+        <div className="flex-1 rounded-xl border border-slate-700/50 overflow-hidden shadow-2xl bg-slate-950">
+          <TerminalWrapper
+            sessionId={sessionId}
+            autoCreate={false}
+            readOnly={session.accessLevel === 'read'}
+            userId={user.id}
+            accessToken={accessToken}
+          />
         </div>
+
+        {/* Invitations Sidebar (Owner Only) */}
+        {session.accessLevel === 'owner' && (
+          <div className="w-80 overflow-auto">
+            <TerminalInvitations
+              sessionId={sessionId}
+              userId={user.id}
+              accessToken={accessToken}
+            />
+          </div>
+        )}
       </div>
     </div>
   )

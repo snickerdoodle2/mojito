@@ -1,22 +1,94 @@
 import { createServerFn } from '@tanstack/react-start'
 import { TerminalManager } from './terminal-manager'
 import { getServerSupabaseClient } from '../lib/supabase-server'
+import {
+  requireSessionAccess,
+  requireSessionOwnership,
+} from '../lib/terminal-authorization'
+import {
+  validateAccessToken,
+  getAuthenticatedSupabaseClient,
+} from '../lib/supabase-auth-server'
+
+// Debug function to test parameter passing
+export const testServerParams = createServerFn({
+  method: 'POST',
+}).handler(async ({ data }: { data: { userId: string; accessToken: string } }) => {
+  console.log('[testServerParams] Received data:', {
+    hasData: !!data,
+    userId: data?.userId,
+    hasAccessToken: !!data?.accessToken,
+  })
+
+  return {
+    received: {
+      userId: data?.userId,
+      hasAccessToken: !!data?.accessToken,
+    },
+  }
+})
 
 export const createTerminalSession = createServerFn({
   method: 'POST',
-}).handler(async (options?: { shell?: string; cols?: number; rows?: number; creatorId?: string }) => {
-  // Security check: require creatorId (user must be authenticated)
-  if (!options?.creatorId) {
-    throw new Error('Authentication required to create terminal sessions')
-  }
+}).handler(
+  async ({
+    data,
+  }: {
+    data: {
+      shell?: string
+      cols?: number
+      rows?: number
+      userId: string
+      accessToken: string
+    }
+  }) => {
+    console.log('[createTerminalSession] Received:', {
+      hasData: !!data,
+      hasUserId: !!data?.userId,
+      hasAccessToken: !!data?.accessToken,
+    })
 
-  return await TerminalManager.createSession(options)
-})
+    // Validate access token matches userId
+    if (!data?.userId || !data?.accessToken) {
+      console.error('[createTerminalSession] Missing auth:', {
+        hasUserId: !!data?.userId,
+        hasAccessToken: !!data?.accessToken,
+      })
+      throw new Error('Authentication required to create terminal sessions')
+    }
+
+    const validatedUserId = await validateAccessToken(data.accessToken)
+    if (validatedUserId !== data.userId) {
+      throw new Error('Invalid authentication credentials')
+    }
+
+    return await TerminalManager.createSession({
+      shell: data.shell,
+      cols: data.cols,
+      rows: data.rows,
+      creatorId: data.userId,
+      accessToken: data.accessToken,
+    })
+  }
+)
 
 export const resizeTerminal = createServerFn({
   method: 'POST',
 }).handler(
-  async (options: { sessionId: string; cols: number; rows: number }) => {
+  async (options: {
+    sessionId: string
+    cols: number
+    rows: number
+    userId: string
+    accessToken: string
+  }) => {
+    // Only owners can resize terminals
+    await requireSessionOwnership(
+      options.sessionId,
+      options.userId,
+      options.accessToken
+    )
+
     return await TerminalManager.resizeSession(
       options.sessionId,
       options.cols,
@@ -27,30 +99,212 @@ export const resizeTerminal = createServerFn({
 
 export const closeTerminalSession = createServerFn({
   method: 'POST',
-}).handler(async (options: { sessionId: string }) => {
-  return await TerminalManager.closeSession(options.sessionId)
-})
+}).handler(
+  async (options: { sessionId: string; userId: string; accessToken: string }) => {
+    // Only owners can close terminals
+    await requireSessionOwnership(
+      options.sessionId,
+      options.userId,
+      options.accessToken
+    )
+
+    return await TerminalManager.closeSession(options.sessionId)
+  }
+)
 
 export const getTerminalBuffer = createServerFn({
   method: 'GET',
-}).handler(async (options: { sessionId: string }) => {
-  return TerminalManager.getSessionBuffer(options.sessionId)
-})
+}).handler(
+  async (options: { sessionId: string; userId: string; accessToken: string }) => {
+    // Require at least read access
+    await requireSessionAccess(
+      options.sessionId,
+      options.userId,
+      options.accessToken
+    )
+
+    return TerminalManager.getSessionBuffer(options.sessionId)
+  }
+)
 
 export const getTerminalSession = createServerFn({
   method: 'GET',
-}).handler(async (options: { sessionId: string }) => {
-  const supabase = getServerSupabaseClient()
+}).handler(
+  async (options: { sessionId: string; userId: string; accessToken: string }) => {
+    // Check access level and require at least read access
+    const accessLevel = await requireSessionAccess(
+      options.sessionId,
+      options.userId,
+      options.accessToken
+    )
 
-  const { data: session, error } = await supabase
-    .from('terminal_sessions')
-    .select('*')
-    .eq('id', options.sessionId)
-    .single()
+    const supabase = getAuthenticatedSupabaseClient(options.accessToken)
 
-  if (error) {
-    throw new Error(`Failed to fetch session: ${error.message}`)
+    const { data: session, error } = await supabase
+      .from('terminal_sessions')
+      .select('*')
+      .eq('id', options.sessionId)
+      .single()
+
+    if (error) {
+      throw new Error(`Failed to fetch session: ${error.message}`)
+    }
+
+    return { ...session, accessLevel }
   }
+)
 
-  return session
-})
+/**
+ * Invite a user to a terminal session (read-only access)
+ * Supports inviting by username or email
+ */
+export const inviteUserToTerminal = createServerFn({
+  method: 'POST',
+}).handler(
+  async (options: {
+    sessionId: string
+    invitedUsername: string
+    userId: string
+    accessToken: string
+  }) => {
+    // Only session owner can invite
+    await requireSessionOwnership(
+      options.sessionId,
+      options.userId,
+      options.accessToken
+    )
+
+    const supabase = getAuthenticatedSupabaseClient(options.accessToken)
+
+    const inviteInput = options.invitedUsername.trim()
+    let invitedUserId: string | null = null
+
+    // Check if input looks like an email
+    if (inviteInput.includes('@')) {
+      // Look up user by email using the view
+      const { data: profile, error: profileError } = await supabase
+        .from('user_profiles_with_email')
+        .select('id')
+        .eq('email', inviteInput)
+        .single()
+
+      if (profileError || !profile) {
+        throw new Error('User not found with that email')
+      }
+      invitedUserId = profile.id
+    } else {
+      // Look up user by username
+      const { data: profile, error: profileError } = await supabase
+        .from('user_profiles')
+        .select('id')
+        .eq('username', inviteInput)
+        .single()
+
+      if (profileError || !profile) {
+        throw new Error('User not found with that username')
+      }
+      invitedUserId = profile.id
+    }
+
+    // Prevent inviting yourself
+    if (invitedUserId === options.userId) {
+      throw new Error('You cannot invite yourself')
+    }
+
+    // Grant permission
+    const { data, error } = await supabase
+      .from('terminal_permissions')
+      .insert({
+        session_id: options.sessionId,
+        user_id: invitedUserId,
+        granted_by: options.userId,
+        permission_type: 'read',
+      })
+      .select()
+      .single()
+
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error('User already has access to this session')
+      }
+      throw new Error(`Failed to grant permission: ${error.message}`)
+    }
+
+    return data
+  }
+)
+
+/**
+ * Revoke a user's access to a terminal session
+ */
+export const revokeTerminalAccess = createServerFn({
+  method: 'POST',
+}).handler(
+  async (options: {
+    sessionId: string
+    revokeUserId: string
+    userId: string
+    accessToken: string
+  }) => {
+    // Only session owner can revoke
+    await requireSessionOwnership(
+      options.sessionId,
+      options.userId,
+      options.accessToken
+    )
+
+    const supabase = getAuthenticatedSupabaseClient(options.accessToken)
+
+    const { error } = await supabase
+      .from('terminal_permissions')
+      .delete()
+      .eq('session_id', options.sessionId)
+      .eq('user_id', options.revokeUserId)
+
+    if (error) {
+      throw new Error(`Failed to revoke permission: ${error.message}`)
+    }
+
+    return { success: true }
+  }
+)
+
+/**
+ * List all users with access to a terminal session
+ */
+export const listTerminalPermissions = createServerFn({
+  method: 'GET',
+}).handler(
+  async (options: { sessionId: string; userId: string; accessToken: string }) => {
+    // Only session owner can list permissions
+    await requireSessionOwnership(
+      options.sessionId,
+      options.userId,
+      options.accessToken
+    )
+
+    const supabase = getAuthenticatedSupabaseClient(options.accessToken)
+
+    const { data, error } = await supabase
+      .from('terminal_permissions')
+      .select(
+        `
+        id,
+        user_id,
+        permission_type,
+        created_at,
+        user_profiles!terminal_permissions_user_id_fkey (
+          username,
+          avatar_url
+        )
+      `
+      )
+      .eq('session_id', options.sessionId)
+
+    if (error) {
+      throw new Error(`Failed to fetch permissions: ${error.message}`)
+    }
+
+    return data || []
+  }
+)

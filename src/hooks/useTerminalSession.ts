@@ -13,6 +13,9 @@ interface UseTerminalSessionOptions {
   autoCreate?: boolean
   onOutput?: (data: string) => void
   onClose?: (exitCode?: number) => void
+  userId: string
+  accessToken: string
+  readOnly?: boolean
 }
 
 export function useTerminalSession(options: UseTerminalSessionOptions = {}) {
@@ -47,6 +50,8 @@ export function useTerminalSession(options: UseTerminalSessionOptions = {}) {
           // Fetch and replay recent buffer
           const buffer = await getTerminalBuffer({
             sessionId: options.sessionId,
+            userId: options.userId,
+            accessToken: options.accessToken,
           })
 
           if (onOutputRef.current && buffer.length > 0) {
@@ -59,6 +64,8 @@ export function useTerminalSession(options: UseTerminalSessionOptions = {}) {
           currentSession = await createTerminalSession({
             cols: 80,
             rows: 24,
+            userId: options.userId,
+            accessToken: options.accessToken,
           })
         } else {
           setIsLoading(false)
@@ -116,6 +123,11 @@ export function useTerminalSession(options: UseTerminalSessionOptions = {}) {
 
   // Methods
   const sendInput = async (input: string) => {
+    if (options.readOnly) {
+      console.warn('[useTerminalSession] Input ignored: read-only mode')
+      return
+    }
+
     if (!channelRef.current) {
       throw new Error('No active channel')
     }
@@ -123,11 +135,20 @@ export function useTerminalSession(options: UseTerminalSessionOptions = {}) {
     await channelRef.current.send({
       type: 'broadcast',
       event: 'input',
-      payload: { data: input },
+      payload: {
+        data: input,
+        userId: options.userId,
+        accessToken: options.accessToken,
+      },
     })
   }
 
   const resize = async (cols: number, rows: number) => {
+    if (options.readOnly) {
+      console.warn('[useTerminalSession] Resize ignored: read-only mode')
+      return
+    }
+
     if (!session?.id) {
       throw new Error('No active session')
     }
@@ -137,7 +158,12 @@ export function useTerminalSession(options: UseTerminalSessionOptions = {}) {
       await channelRef.current.send({
         type: 'broadcast',
         event: 'resize',
-        payload: { cols, rows },
+        payload: {
+          cols,
+          rows,
+          userId: options.userId,
+          accessToken: options.accessToken,
+        },
       })
     }
   }
