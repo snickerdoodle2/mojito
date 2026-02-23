@@ -1,6 +1,9 @@
 import { useRef, useState, useCallback } from 'react'
 import { Terminal, type TerminalHandle } from './Terminal'
 import { useTerminalSession } from '../hooks/useTerminalSession'
+import { Loader2, AlertTriangle } from 'lucide-react'
+import { Badge } from './ui/badge'
+import { cn } from '#/lib/utils'
 
 interface TerminalWrapperProps {
   sessionId?: string
@@ -57,10 +60,11 @@ export function TerminalWrapper({
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-full bg-slate-900">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-4 border-cyan-500 border-t-transparent rounded-full animate-spin"></div>
-          <div className="text-white text-sm">Loading terminal...</div>
+      <div className="flex items-center justify-center h-full bg-gradient-to-br from-slate-950 to-slate-900">
+        <div className="flex flex-col items-center gap-4 animate-fade-in">
+          <Loader2 className="w-12 h-12 text-lime-400 animate-spin drop-shadow-[0_0_12px_rgba(163,230,53,0.6)]" />
+          <div className="text-white text-lg font-medium">Loading terminal...</div>
+          <div className="text-gray-500 text-sm">Establishing connection</div>
         </div>
       </div>
     )
@@ -68,13 +72,13 @@ export function TerminalWrapper({
 
   if (error) {
     return (
-      <div className="flex items-center justify-center h-full bg-slate-900">
-        <div className="flex flex-col items-center gap-3 max-w-md p-6">
-          <div className="text-red-500 text-4xl">⚠</div>
-          <div className="text-red-400 text-lg font-semibold">
+      <div className="flex items-center justify-center h-full bg-gradient-to-br from-slate-950 to-slate-900">
+        <div className="flex flex-col items-center gap-4 max-w-md p-8 rounded-xl bg-slate-800/50 backdrop-blur-sm border border-red-500/30 animate-fade-in">
+          <AlertTriangle className="w-16 h-16 text-red-400 drop-shadow-[0_0_12px_rgba(248,113,113,0.5)]" />
+          <div className="text-red-400 text-xl font-bold text-center">
             Error Loading Terminal
           </div>
-          <div className="text-gray-400 text-sm text-center">
+          <div className="text-gray-400 text-sm text-center leading-relaxed">
             {error.message}
           </div>
         </div>
@@ -84,34 +88,34 @@ export function TerminalWrapper({
 
   if (!session) {
     return (
-      <div className="flex items-center justify-center h-full bg-slate-900">
-        <div className="text-gray-400">No terminal session</div>
+      <div className="flex items-center justify-center h-full bg-gradient-to-br from-slate-950 to-slate-900">
+        <div className="text-gray-400 text-lg">No terminal session</div>
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col h-full bg-gray-900">
-      <div className="flex items-center gap-2 px-4 py-2 bg-gray-800 border-b border-gray-700">
-        <div className="flex items-center gap-2">
-          <div
-            className={`w-2 h-2 rounded-full transition-colors ${
-              isClosed
-                ? 'bg-gray-500'
-                : isConnected
-                  ? 'bg-green-500'
-                  : 'bg-yellow-500 animate-pulse'
-            }`}
-          />
-          <span className="text-sm text-gray-300">
-            {isClosed
-              ? 'Closed'
-              : isConnected
-                ? 'Connected'
-                : 'Connecting...'}
-          </span>
+    <div className="flex flex-col h-full bg-[#0a0f0a]">
+      <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900/80 backdrop-blur-sm border-b border-slate-700/50">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <div
+              className={cn(
+                'w-2.5 h-2.5 rounded-full transition-all duration-300',
+                isClosed && 'bg-gray-500',
+                !isClosed && isConnected && 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)] animate-pulse',
+                !isClosed && !isConnected && 'bg-yellow-500 shadow-[0_0_8px_rgba(234,179,8,0.6)] animate-pulse'
+              )}
+            />
+            <Badge
+              variant={isClosed ? 'outline' : isConnected ? 'success' : 'warning'}
+              className="text-xs"
+            >
+              {isClosed ? 'Closed' : isConnected ? 'Connected' : 'Connecting...'}
+            </Badge>
+          </div>
         </div>
-        <div className="text-sm text-gray-500 ml-auto font-mono">
+        <div className="text-xs text-gray-500 font-mono bg-slate-800/50 px-2 py-1 rounded">
           {session.id.slice(0, 8)}...
         </div>
       </div>

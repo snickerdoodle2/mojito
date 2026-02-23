@@ -1,66 +1,101 @@
 import { Link } from '@tanstack/react-router'
-
 import { useState } from 'react'
-import { Home, Menu, X } from 'lucide-react'
+import { Home, Menu, X, Terminal, Sparkles } from 'lucide-react'
+import { Button } from '#/components/ui/button'
+import { cn } from '#/lib/utils'
 
 export default function Header() {
   const [isOpen, setIsOpen] = useState(false)
 
   return (
     <>
-      <header className="p-4 flex items-center bg-gray-800 text-white shadow-lg">
-        <button
+      <header className="p-4 flex items-center bg-slate-900/80 backdrop-blur-lg text-white shadow-xl border-b border-slate-700/50 sticky top-0 z-40">
+        <Button
           onClick={() => setIsOpen(true)}
-          className="p-2 hover:bg-gray-700 rounded-lg transition-colors"
+          variant="ghost"
+          size="icon"
+          className="hover:bg-slate-800 hover:text-lime-400"
           aria-label="Open menu"
         >
           <Menu size={24} />
-        </button>
-        <h1 className="ml-4 text-xl font-semibold">
-          <Link to="/">
-            <img
-              src="/tanstack-word-logo-white.svg"
-              alt="TanStack Logo"
-              className="h-10"
-            />
-          </Link>
-        </h1>
+        </Button>
+        <Link to="/" className="ml-4 flex items-center gap-3 hover:opacity-80 transition-opacity group">
+          <Terminal className="w-6 h-6 text-lime-400 group-hover:rotate-12 transition-transform" />
+          <h1 className="text-2xl font-black bg-gradient-to-r from-lime-400 to-emerald-400 bg-clip-text text-transparent">
+            Mojito
+          </h1>
+        </Link>
       </header>
 
+      {/* Backdrop */}
+      <div
+        className={cn(
+          'fixed inset-0 bg-black/60 backdrop-blur-sm z-50 transition-opacity duration-300',
+          isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        )}
+        onClick={() => setIsOpen(false)}
+      />
+
+      {/* Sidebar */}
       <aside
-        className={`fixed top-0 left-0 h-full w-80 bg-gray-900 text-white shadow-2xl z-50 transform transition-transform duration-300 ease-in-out flex flex-col ${
+        className={cn(
+          'fixed top-0 left-0 h-full w-80 bg-slate-950 text-white shadow-2xl z-50 transform transition-transform duration-300 ease-out flex flex-col border-r border-slate-700/50',
           isOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        )}
       >
-        <div className="flex items-center justify-between p-4 border-b border-gray-700">
-          <h2 className="text-xl font-bold">Navigation</h2>
-          <button
+        <div className="flex items-center justify-between p-6 border-b border-slate-700/50 bg-gradient-to-r from-slate-900 to-slate-950">
+          <h2 className="text-xl font-bold flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-lime-400" />
+            Navigation
+          </h2>
+          <Button
             onClick={() => setIsOpen(false)}
-            className="p-2 hover:bg-gray-800 rounded-lg transition-colors"
+            variant="ghost"
+            size="icon"
+            className="hover:bg-slate-800 hover:text-lime-400"
             aria-label="Close menu"
           >
             <X size={24} />
-          </button>
+          </Button>
         </div>
 
         <nav className="flex-1 p-4 overflow-y-auto">
           <Link
             to="/"
             onClick={() => setIsOpen(false)}
-            className="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-800 transition-colors mb-2"
+            className="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-800 transition-all mb-2 group"
             activeProps={{
               className:
-                'flex items-center gap-3 p-3 rounded-lg bg-cyan-600 hover:bg-cyan-700 transition-colors mb-2',
+                'flex items-center gap-3 p-3 rounded-lg bg-gradient-to-r from-lime-600 to-emerald-600 hover:from-lime-700 hover:to-emerald-700 transition-all mb-2 shadow-lg shadow-lime-500/30',
             }}
           >
-            <Home size={20} />
+            <Home size={20} className="group-hover:scale-110 transition-transform" />
             <span className="font-medium">Home</span>
+          </Link>
+
+          <Link
+            to="/terminal"
+            onClick={() => setIsOpen(false)}
+            className="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-800 transition-all mb-2 group"
+            activeProps={{
+              className:
+                'flex items-center gap-3 p-3 rounded-lg bg-gradient-to-r from-lime-600 to-emerald-600 hover:from-lime-700 hover:to-emerald-700 transition-all mb-2 shadow-lg shadow-lime-500/30',
+            }}
+          >
+            <Terminal size={20} className="group-hover:scale-110 transition-transform" />
+            <span className="font-medium">Terminal</span>
           </Link>
 
           {/* Demo Links Start */}
 
           {/* Demo Links End */}
         </nav>
+
+        <div className="p-4 border-t border-slate-700/50 bg-slate-900/50">
+          <p className="text-xs text-gray-500 text-center">
+            Mojito • Real-time Terminal Sharing
+          </p>
+        </div>
       </aside>
     </>
   )

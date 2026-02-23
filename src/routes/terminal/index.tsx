@@ -1,7 +1,16 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Terminal, ArrowRight } from 'lucide-react'
+import { Terminal, ArrowRight, Check, Loader2 } from 'lucide-react'
 import { createTerminalSession } from '../../server/terminal-sessions'
+import { Button } from '#/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '#/components/ui/card'
+import { Badge } from '#/components/ui/badge'
 
 export const Route = createFileRoute('/terminal/')({
   component: TerminalIndexPage,
@@ -28,69 +37,122 @@ function TerminalIndexPage() {
     }
   }
 
+  const features = [
+    'Real-time terminal output synchronization',
+    'Multiple viewers can watch the same session',
+    'All connected clients can send commands',
+    'Session history buffered for late joiners',
+    'Powered by Supabase Realtime Channels',
+  ]
+
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 p-8">
-      <div className="max-w-4xl mx-auto">
-        <div className="flex items-center gap-4 mb-8">
-          <Terminal className="w-12 h-12 text-cyan-400" />
-          <h1 className="text-4xl font-bold text-white">Shared Terminal</h1>
+    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 p-8">
+      {/* Background decoration */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-1/4 right-1/4 w-96 h-96 bg-lime-500/10 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute bottom-1/4 left-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl animate-pulse [animation-delay:1s]" />
+      </div>
+
+      <div className="max-w-4xl mx-auto relative">
+        <div className="flex items-center gap-5 mb-10 animate-fade-in">
+          <div className="p-4 rounded-2xl bg-gradient-to-br from-lime-500/20 to-emerald-500/20 border border-lime-500/30 shadow-lg shadow-lime-500/20">
+            <Terminal className="w-12 h-12 text-lime-400 drop-shadow-[0_0_12px_rgba(163,230,53,0.6)]" />
+          </div>
+          <div>
+            <h1 className="text-5xl font-bold text-white mb-2 bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
+              Shared Terminal
+            </h1>
+            <p className="text-gray-400">Real-time collaborative terminal sessions</p>
+          </div>
         </div>
 
-        <div className="bg-slate-800/50 backdrop-blur-sm border border-slate-700 rounded-xl p-8 mb-8">
-          <h2 className="text-2xl font-semibold text-white mb-4">
-            Create a New Terminal Session
-          </h2>
-          <p className="text-gray-400 mb-6">
-            Start a new terminal session that can be shared with others in
-            real-time. All participants will see the same output and can send
-            commands.
-          </p>
+        <Card className="mb-8 border-slate-700/50 hover:border-lime-500/30 transition-all animate-fade-in-delay-1">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-3">
+                Create a New Terminal Session
+                <Badge variant="info" className="animate-pulse">
+                  Live
+                </Badge>
+              </CardTitle>
+            </div>
+            <CardDescription className="text-base">
+              Start a new terminal session that can be shared with others in
+              real-time. All participants will see the same output and can send
+              commands.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button
+              onClick={handleCreateSession}
+              disabled={isCreating}
+              variant="gradient"
+              size="lg"
+              className="w-full sm:w-auto"
+            >
+              {isCreating ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  Creating Session...
+                </>
+              ) : (
+                <>
+                  Create Terminal Session
+                  <ArrowRight className="w-5 h-5" />
+                </>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
 
-          <button
-            onClick={handleCreateSession}
-            disabled={isCreating}
-            className="px-6 py-3 bg-cyan-500 hover:bg-cyan-600 disabled:bg-gray-600 disabled:cursor-not-allowed text-white font-semibold rounded-lg transition-colors shadow-lg shadow-cyan-500/50 flex items-center gap-2"
-          >
-            {isCreating ? (
-              <>
-                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                Creating Session...
-              </>
-            ) : (
-              <>
-                Create Terminal Session
-                <ArrowRight className="w-5 h-5" />
-              </>
-            )}
-          </button>
-        </div>
-
-        <div className="bg-slate-800/50 backdrop-blur-sm border border-slate-700 rounded-xl p-6">
-          <h3 className="text-xl font-semibold text-white mb-4">Features</h3>
-          <ul className="space-y-2 text-gray-400">
-            <li className="flex items-start gap-2">
-              <span className="text-cyan-400 mt-1">✓</span>
-              <span>Real-time terminal output synchronization</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="text-cyan-400 mt-1">✓</span>
-              <span>Multiple viewers can watch the same session</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="text-cyan-400 mt-1">✓</span>
-              <span>All connected clients can send commands</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="text-cyan-400 mt-1">✓</span>
-              <span>Session history buffered for late joiners</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="text-cyan-400 mt-1">✓</span>
-              <span>Powered by Supabase Realtime Channels</span>
-            </li>
-          </ul>
-        </div>
+        <Card className="border-slate-700/50 animate-fade-in-delay-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-lime-400" />
+              Features
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-4">
+              {features.map((feature, index) => (
+                <li
+                  key={index}
+                  className="flex items-start gap-3 group animate-fade-in-up"
+                  style={{ animationDelay: `${(index + 3) * 100}ms` }}
+                >
+                  <div className="mt-0.5 p-1 rounded-full bg-lime-500/20 group-hover:bg-lime-500/30 transition-colors">
+                    <Check className="w-4 h-4 text-lime-400" />
+                  </div>
+                  <span className="text-gray-300 group-hover:text-white transition-colors">
+                    {feature}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       </div>
     </div>
+  )
+}
+
+function Sparkles({ className }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+      <path d="M5 3v4" />
+      <path d="M19 17v4" />
+      <path d="M3 5h4" />
+      <path d="M17 19h4" />
+    </svg>
   )
 }

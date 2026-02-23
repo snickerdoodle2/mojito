@@ -17,7 +17,12 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'TanStack Start Starter',
+        title: 'Mojito - Real-time Terminal Sharing',
+      },
+      {
+        name: 'description',
+        content:
+          'Experience real-time collaborative terminal sessions powered by TanStack Start and Supabase Realtime.',
       },
     ],
     links: [
@@ -32,11 +37,11 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark">
       <head>
         <HeadContent />
       </head>
-      <body>
+      <body className="antialiased">
         <Header />
         {children}
         <TanStackDevtools

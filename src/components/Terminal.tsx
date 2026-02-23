@@ -31,28 +31,35 @@ export const Terminal = forwardRef<TerminalHandle, TerminalProps>(
         fontSize: 14,
         fontFamily: 'Menlo, Monaco, "Courier New", monospace',
         theme: {
-          background: '#1e1e1e',
-          foreground: '#d4d4d4',
-          cursor: '#d4d4d4',
-          black: '#000000',
-          red: '#cd3131',
-          green: '#0dbc79',
-          yellow: '#e5e510',
-          blue: '#2472c8',
-          magenta: '#bc3fbc',
-          cyan: '#11a8cd',
-          white: '#e5e5e5',
-          brightBlack: '#666666',
-          brightRed: '#f14c4c',
-          brightGreen: '#23d18b',
-          brightYellow: '#f5f543',
-          brightBlue: '#3b8eea',
-          brightMagenta: '#d670d6',
-          brightCyan: '#29b8db',
-          brightWhite: '#e5e5e5',
+          background: '#0a0f0a',
+          foreground: '#e8f5e8',
+          cursor: '#84cc16',
+          cursorAccent: '#0a0f0a',
+          selectionBackground: '#84cc1640',
+          black: '#1e291e',
+          red: '#ef4444',
+          green: '#22c55e',
+          yellow: '#eab308',
+          blue: '#3b82f6',
+          magenta: '#a855f7',
+          cyan: '#10b981',
+          white: '#e8f5e8',
+          brightBlack: '#475547',
+          brightRed: '#f87171',
+          brightGreen: '#4ade80',
+          brightYellow: '#facc15',
+          brightBlue: '#60a5fa',
+          brightMagenta: '#c084fc',
+          brightCyan: '#34d399',
+          brightWhite: '#f0fdf4',
         },
         convertEol: true,
         disableStdin: readOnly,
+        cursorStyle: 'block',
+        cursorWidth: 2,
+        letterSpacing: 0.5,
+        lineHeight: 1.2,
+        allowTransparency: true,
       })
 
       // Add addons
@@ -106,8 +113,8 @@ export const Terminal = forwardRef<TerminalHandle, TerminalProps>(
     return (
       <div
         ref={terminalRef}
-        className="w-full h-full"
-        style={{ padding: '8px' }}
+        className="w-full h-full bg-[#0a0f0a]"
+        style={{ padding: '12px' }}
       />
     )
   }

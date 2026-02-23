@@ -81,6 +81,7 @@ export function useTerminalSession(options: UseTerminalSessionOptions = {}) {
   useEffect(() => {
     if (!session?.id) return
 
+    console.log(`terminal:${session.id}`)
     const channel = supabase.channel(`terminal:${session.id}`)
 
     channel
