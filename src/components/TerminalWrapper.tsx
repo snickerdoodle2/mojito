@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback } from 'react'
+import { useRef, useState, useCallback, useEffect } from 'react'
 import { Terminal, type TerminalHandle } from './Terminal'
 import { useTerminalSession } from '../hooks/useTerminalSession'
 import { Loader2, AlertTriangle } from 'lucide-react'
@@ -19,6 +19,11 @@ export function TerminalWrapper({
   const terminalRef = useRef<TerminalHandle>(null)
   const [isClosed, setIsClosed] = useState(false)
 
+  // Debounce/batch input before sending to channel
+  const inputBufferRef = useRef<string>('')
+  const inputTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const DEBOUNCE_MS = 16 // ~1 frame at 60fps for responsive batching
+
   const handleOutput = useCallback((data: string) => {
     terminalRef.current?.write(data)
   }, [])
@@ -38,13 +43,54 @@ export function TerminalWrapper({
       onClose: handleClose,
     })
 
-  const handleData = async (data: string) => {
-    if (!readOnly && !isClosed) {
+  // Flush buffered input
+  const flushInput = useCallback(async () => {
+    if (inputBufferRef.current && !readOnly && !isClosed) {
+      const bufferedData = inputBufferRef.current
+      inputBufferRef.current = ''
+
       try {
-        await sendInput(data)
+        await sendInput(bufferedData)
       } catch (err) {
         console.error('Failed to send input:', err)
       }
+    }
+  }, [readOnly, isClosed, sendInput])
+
+  // Cleanup timer on unmount or when session closes
+  useEffect(() => {
+    return () => {
+      if (inputTimerRef.current) {
+        clearTimeout(inputTimerRef.current)
+        inputTimerRef.current = null
+      }
+    }
+  }, [])
+
+  // Flush remaining input when terminal closes
+  useEffect(() => {
+    if (isClosed && inputTimerRef.current) {
+      clearTimeout(inputTimerRef.current)
+      inputTimerRef.current = null
+      flushInput()
+    }
+  }, [isClosed, flushInput])
+
+  const handleData = (data: string) => {
+    if (!readOnly && !isClosed) {
+      // Add to buffer
+      inputBufferRef.current += data
+
+      // Clear existing timer
+      if (inputTimerRef.current) {
+        clearTimeout(inputTimerRef.current)
+      }
+
+      // Set new timer to flush
+      inputTimerRef.current = setTimeout(() => {
+        flushInput()
+        inputTimerRef.current = null
+      }, DEBOUNCE_MS)
     }
   }
 
