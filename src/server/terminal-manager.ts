@@ -1,0 +1,225 @@
+import * as pty from 'node-pty'
+import { getServerSupabaseClient } from '../lib/supabase-server'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import type { TerminalSession } from '../types/terminal'
+
+interface PtySession {
+  pty: pty.IPty
+  channel: RealtimeChannel
+  buffer: string[]
+}
+
+const activeSessions = new Map<string, PtySession>()
+
+export class TerminalManager {
+  static async createSession(options: {
+    shell?: string
+    cols?: number
+    rows?: number
+  }): Promise<TerminalSession> {
+    console.log('[TerminalManager] Creating session with options:', options)
+
+    const supabase = getServerSupabaseClient()
+
+    // Try using just shell name without full path for better compatibility
+    const shell = options.shell || 'bash'
+    const cols = options.cols || 80
+    const rows = options.rows || 24
+
+    console.log('[TerminalManager] Using shell:', shell)
+
+    // Create database record
+    const { data: session, error } = await supabase
+      .from('terminal_sessions')
+      .insert({
+        shell,
+        cols,
+        rows,
+        status: 'active',
+      })
+      .select()
+      .single()
+
+    if (error || !session) {
+      console.error('[TerminalManager] Database error:', error)
+      throw new Error(`Failed to create session in database: ${error?.message}`)
+    }
+
+    console.log('[TerminalManager] Session created in database:', session.id)
+
+    // Create Supabase Channel
+    console.log('[TerminalManager] Creating channel for session:', session.id)
+    const channel = supabase.channel(`terminal:${session.id}`)
+
+    // Subscribe to input messages from clients
+    try {
+      await channel
+        .on('broadcast', { event: 'input' }, (payload) => {
+          const ptySession = activeSessions.get(session.id)
+          if (ptySession && payload.payload.data) {
+            ptySession.pty.write(payload.payload.data)
+          }
+        })
+        .on('broadcast', { event: 'resize' }, async (payload) => {
+          const ptySession = activeSessions.get(session.id)
+          if (ptySession && payload.payload.cols && payload.payload.rows) {
+            ptySession.pty.resize(payload.payload.cols, payload.payload.rows)
+
+            // Update database
+            await supabase
+              .from('terminal_sessions')
+              .update({
+                cols: payload.payload.cols,
+                rows: payload.payload.rows,
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', session.id)
+          }
+        })
+        .subscribe()
+
+      console.log('[TerminalManager] Channel subscribed successfully')
+    } catch (err) {
+      console.error('[TerminalManager] Failed to create/subscribe channel:', err)
+      throw new Error(`Failed to setup Supabase channel: ${err}`)
+    }
+
+    // Spawn PTY
+    console.log('[TerminalManager] Spawning PTY with shell:', shell)
+    let ptyProcess
+    try {
+      // Use simpler spawn configuration for compatibility
+      const spawnOptions: any = {
+        name: 'xterm-256color',
+        cols,
+        rows,
+        cwd: process.env.HOME || process.cwd(),
+      }
+
+      // Only pass essential env vars to avoid issues
+      if (process.env.HOME) {
+        spawnOptions.env = {
+          ...process.env,
+          TERM: 'xterm-256color',
+        }
+      }
+
+      ptyProcess = pty.spawn(shell, [], spawnOptions)
+      console.log('[TerminalManager] PTY spawned successfully')
+    } catch (err) {
+      console.error('[TerminalManager] Failed to spawn PTY:', err)
+      throw new Error(`Failed to spawn terminal: ${err}`)
+    }
+
+    const ptySession: PtySession = {
+      pty: ptyProcess,
+      channel,
+      buffer: [],
+    }
+
+    // Listen to PTY output and broadcast to channel
+    ptyProcess.onData((data) => {
+      ptySession.buffer.push(data)
+
+      // Keep buffer size reasonable
+      if (ptySession.buffer.length > 1000) {
+        ptySession.buffer.shift()
+      }
+
+      // Broadcast to all clients via channel
+      channel.send({
+        type: 'broadcast',
+        event: 'output',
+        payload: { data },
+      })
+    })
+
+    // Handle PTY exit
+    ptyProcess.onExit(async ({ exitCode }) => {
+      await supabase
+        .from('terminal_sessions')
+        .update({ status: 'closed', updated_at: new Date().toISOString() })
+        .eq('id', session.id)
+
+      // Broadcast close event
+      await channel.send({
+        type: 'broadcast',
+        event: 'close',
+        payload: { exitCode },
+      })
+
+      // Cleanup
+      await channel.unsubscribe()
+      activeSessions.delete(session.id)
+    })
+
+    activeSessions.set(session.id, ptySession)
+
+    return session
+  }
+
+  static async resizeSession(
+    sessionId: string,
+    cols: number,
+    rows: number
+  ): Promise<{ success: boolean }> {
+    const session = activeSessions.get(sessionId)
+
+    if (!session) {
+      throw new Error(`Session ${sessionId} not found or inactive`)
+    }
+
+    session.pty.resize(cols, rows)
+
+    const supabase = getServerSupabaseClient()
+    await supabase
+      .from('terminal_sessions')
+      .update({ cols, rows, updated_at: new Date().toISOString() })
+      .eq('id', sessionId)
+
+    // Broadcast resize event
+    await session.channel.send({
+      type: 'broadcast',
+      event: 'resize',
+      payload: { cols, rows },
+    })
+
+    return { success: true }
+  }
+
+  static async closeSession(sessionId: string): Promise<{ success: boolean }> {
+    const session = activeSessions.get(sessionId)
+
+    if (!session) {
+      return { success: true }
+    }
+
+    session.pty.kill()
+    await session.channel.unsubscribe()
+    activeSessions.delete(sessionId)
+
+    const supabase = getServerSupabaseClient()
+    await supabase
+      .from('terminal_sessions')
+      .update({ status: 'closed', updated_at: new Date().toISOString() })
+      .eq('id', sessionId)
+
+    return { success: true }
+  }
+
+  static getSessionBuffer(sessionId: string): string[] {
+    const session = activeSessions.get(sessionId)
+    return session ? session.buffer : []
+  }
+}
+
+// Graceful shutdown handler
+process.on('SIGTERM', async () => {
+  const supabase = getServerSupabaseClient()
+  await supabase
+    .from('terminal_sessions')
+    .update({ status: 'error', updated_at: new Date().toISOString() })
+    .eq('status', 'active')
+
+  process.exit(0)
+})

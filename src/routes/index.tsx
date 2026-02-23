@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import {
   Zap,
   Server,
@@ -6,6 +6,7 @@ import {
   Shield,
   Waves,
   Sparkles,
+  Terminal,
 } from 'lucide-react'
 
 export const Route = createFileRoute('/')({ component: App })
@@ -77,19 +78,25 @@ function App() {
             safety.
           </p>
           <div className="flex flex-col items-center gap-4">
-            <a
-              href="https://tanstack.com/start"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-8 py-3 bg-cyan-500 hover:bg-cyan-600 text-white font-semibold rounded-lg transition-colors shadow-lg shadow-cyan-500/50"
-            >
-              Documentation
-            </a>
+            <div className="flex flex-wrap gap-4 justify-center">
+              <Link
+                to="/terminal"
+                className="px-8 py-3 bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-600 hover:to-blue-600 text-white font-semibold rounded-lg transition-colors shadow-lg shadow-cyan-500/50 flex items-center gap-2"
+              >
+                <Terminal className="w-5 h-5" />
+                Shared Terminal Demo
+              </Link>
+              <a
+                href="https://tanstack.com/start"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-8 py-3 bg-slate-700 hover:bg-slate-600 text-white font-semibold rounded-lg transition-colors"
+              >
+                Documentation
+              </a>
+            </div>
             <p className="text-gray-400 text-sm mt-2">
-              Begin your TanStack Start journey by editing{' '}
-              <code className="px-2 py-1 bg-slate-700 rounded text-cyan-400">
-                /src/routes/index.tsx
-              </code>
+              Try the shared terminal feature powered by Supabase Realtime
             </p>
           </div>
         </div>
