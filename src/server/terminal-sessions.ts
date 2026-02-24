@@ -365,6 +365,9 @@ export const listUserTerminalSessions = createServerFn({
 }).handler(
   async ({ data }: { data: { userId: string; accessToken: string } }) => {
     try {
+      // Run startup cleanup to mark stale sessions as error (await to ensure cleanup completes)
+      await TerminalManager.cleanupStaleSessionsOnStartup()
+
       console.log('[listUserTerminalSessions] Fetching sessions for user:', data.userId)
       const supabase = getAuthenticatedSupabaseClient(data.accessToken)
 
