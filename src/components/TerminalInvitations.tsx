@@ -65,10 +65,12 @@ export function TerminalInvitations({
 
     try {
       await inviteUserToTerminal({
-        sessionId,
-        invitedUsername: username.trim(),
-        userId,
-        accessToken,
+        data: {
+          sessionId,
+          invitedUsername: username.trim(),
+          userId,
+          accessToken,
+        },
       })
 
       setSuccessMessage(`Successfully invited @${username}`)

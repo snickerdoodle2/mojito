@@ -1,6 +1,9 @@
 import { createServerFn } from '@tanstack/react-start'
 import { TerminalManager } from './terminal-manager'
-import { getServerSupabaseClient } from '../lib/supabase-server'
+import {
+  getServerSupabaseClient,
+  getServiceRoleSupabaseClient,
+} from '../lib/supabase-server'
 import {
   requireSessionAccess,
   requireSessionOwnership,
@@ -113,37 +116,47 @@ export const closeTerminalSession = createServerFn({
 )
 
 export const getTerminalBuffer = createServerFn({
-  method: 'GET',
+  method: 'POST',
 }).handler(
-  async (options: { sessionId: string; userId: string; accessToken: string }) => {
+  async ({
+    data,
+  }: {
+    data: { sessionId: string; userId: string; accessToken: string }
+  }) => {
     // Require at least read access
-    await requireSessionAccess(
-      options.sessionId,
-      options.userId,
-      options.accessToken
-    )
+    await requireSessionAccess(data.sessionId, data.userId, data.accessToken)
 
-    return TerminalManager.getSessionBuffer(options.sessionId)
+    return TerminalManager.getSessionBuffer(data.sessionId)
   }
 )
 
 export const getTerminalSession = createServerFn({
-  method: 'GET',
+  method: 'POST',
 }).handler(
-  async (options: { sessionId: string; userId: string; accessToken: string }) => {
+  async ({
+    data,
+  }: {
+    data: { sessionId: string; userId: string; accessToken: string }
+  }) => {
+    console.log('[getTerminalSession] Received data:', {
+      sessionId: data.sessionId,
+      userId: data.userId,
+      hasAccessToken: !!data.accessToken,
+    })
+
     // Check access level and require at least read access
     const accessLevel = await requireSessionAccess(
-      options.sessionId,
-      options.userId,
-      options.accessToken
+      data.sessionId,
+      data.userId,
+      data.accessToken
     )
 
-    const supabase = getAuthenticatedSupabaseClient(options.accessToken)
+    const supabase = getAuthenticatedSupabaseClient(data.accessToken)
 
     const { data: session, error } = await supabase
       .from('terminal_sessions')
       .select('*')
-      .eq('id', options.sessionId)
+      .eq('id', data.sessionId)
       .single()
 
     if (error) {
@@ -161,22 +174,23 @@ export const getTerminalSession = createServerFn({
 export const inviteUserToTerminal = createServerFn({
   method: 'POST',
 }).handler(
-  async (options: {
-    sessionId: string
-    invitedUsername: string
-    userId: string
-    accessToken: string
+  async ({
+    data,
+  }: {
+    data: {
+      sessionId: string
+      invitedUsername: string
+      userId: string
+      accessToken: string
+    }
   }) => {
     // Only session owner can invite
-    await requireSessionOwnership(
-      options.sessionId,
-      options.userId,
-      options.accessToken
-    )
+    await requireSessionOwnership(data.sessionId, data.userId, data.accessToken)
 
-    const supabase = getAuthenticatedSupabaseClient(options.accessToken)
+    // Use service role client for user lookup (can access user_profiles_with_email view)
+    const supabase = getServiceRoleSupabaseClient()
 
-    const inviteInput = options.invitedUsername.trim()
+    const inviteInput = data.invitedUsername.trim()
     let invitedUserId: string | null = null
 
     // Check if input looks like an email
@@ -207,17 +221,17 @@ export const inviteUserToTerminal = createServerFn({
     }
 
     // Prevent inviting yourself
-    if (invitedUserId === options.userId) {
+    if (invitedUserId === data.userId) {
       throw new Error('You cannot invite yourself')
     }
 
     // Grant permission
-    const { data, error } = await supabase
+    const { data: permission, error } = await supabase
       .from('terminal_permissions')
       .insert({
-        session_id: options.sessionId,
+        session_id: data.sessionId,
         user_id: invitedUserId,
-        granted_by: options.userId,
+        granted_by: data.userId,
         permission_type: 'read',
       })
       .select()
@@ -230,7 +244,7 @@ export const inviteUserToTerminal = createServerFn({
       throw new Error(`Failed to grant permission: ${error.message}`)
     }
 
-    return data
+    return permission
   }
 )
 

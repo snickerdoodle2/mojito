@@ -49,9 +49,19 @@ function TerminalSessionPage() {
         setAccessToken(authSession.access_token)
 
         const sessionData = await getTerminalSession({
-          sessionId,
-          userId: user.id,
-          accessToken: authSession.access_token,
+          data: {
+            sessionId,
+            userId: user.id,
+            accessToken: authSession.access_token,
+          },
+        })
+
+        console.log('[SessionPage] Session data:', {
+          sessionId: sessionData.id,
+          accessLevel: sessionData.accessLevel,
+          creatorId: sessionData.creator_id,
+          currentUserId: user.id,
+          isOwner: sessionData.creator_id === user.id,
         })
 
         setSession(sessionData)

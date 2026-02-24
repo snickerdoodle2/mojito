@@ -17,17 +17,28 @@ export async function checkTerminalAccess(
     const supabase = getAuthenticatedSupabaseClient(accessToken)
 
     // Check if user is the session owner
-    const { data: session } = await supabase
+    const { data: session, error } = await supabase
       .from('terminal_sessions')
       .select('creator_id')
       .eq('id', sessionId)
       .single()
 
+    console.log('[checkTerminalAccess] Query result:', {
+      sessionId,
+      userId,
+      hasSession: !!session,
+      creatorId: session?.creator_id,
+      error: error?.message,
+      matches: session?.creator_id === userId,
+    })
+
     if (!session) {
+      console.warn('[checkTerminalAccess] Session not found or no access')
       return 'none'
     }
 
     if (session.creator_id === userId) {
+      console.log('[checkTerminalAccess] User is owner')
       return 'owner'
     }
 

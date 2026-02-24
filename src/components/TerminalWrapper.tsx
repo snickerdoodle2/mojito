@@ -26,7 +26,7 @@ export function TerminalWrapper({
   // Debounce/batch input before sending to channel
   const inputBufferRef = useRef<string>('')
   const inputTimerRef = useRef<NodeJS.Timeout | null>(null)
-  const DEBOUNCE_MS = 16 // ~1 frame at 60fps for responsive batching
+  const DEBOUNCE_MS = 8 // Reduced for better responsiveness
 
   const handleOutput = useCallback((data: string) => {
     terminalRef.current?.write(data)

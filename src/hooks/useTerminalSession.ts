@@ -49,9 +49,11 @@ export function useTerminalSession(options: UseTerminalSessionOptions = {}) {
 
           // Fetch and replay recent buffer
           const buffer = await getTerminalBuffer({
-            sessionId: options.sessionId,
-            userId: options.userId,
-            accessToken: options.accessToken,
+            data: {
+              sessionId: options.sessionId,
+              userId: options.userId,
+              accessToken: options.accessToken,
+            },
           })
 
           if (onOutputRef.current && buffer.length > 0) {
@@ -124,23 +126,30 @@ export function useTerminalSession(options: UseTerminalSessionOptions = {}) {
   // Methods
   const sendInput = async (input: string) => {
     if (options.readOnly) {
-      console.warn('[useTerminalSession] Input ignored: read-only mode')
+      console.warn('[useTerminalSession] Input blocked: read-only mode')
+      console.log('[useTerminalSession] readOnly =', options.readOnly)
       return
     }
 
     if (!channelRef.current) {
+      console.error('[useTerminalSession] No active channel')
       throw new Error('No active channel')
     }
 
-    await channelRef.current.send({
-      type: 'broadcast',
-      event: 'input',
-      payload: {
-        data: input,
-        userId: options.userId,
-        accessToken: options.accessToken,
-      },
-    })
+    // Send without await to prevent blocking
+    channelRef.current
+      .send({
+        type: 'broadcast',
+        event: 'input',
+        payload: {
+          data: input,
+          userId: options.userId,
+          accessToken: options.accessToken,
+        },
+      })
+      .catch((err) => {
+        console.error('[useTerminalSession] Failed to send input:', err)
+      })
   }
 
   const resize = async (cols: number, rows: number) => {
