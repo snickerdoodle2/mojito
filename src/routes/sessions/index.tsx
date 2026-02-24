@@ -62,8 +62,10 @@ function SessionsListPage() {
         }
 
         const data = await listUserTerminalSessions({
-          userId: user.id,
-          accessToken: authSession.access_token,
+          data: {
+            userId: user.id,
+            accessToken: authSession.access_token,
+          },
         })
 
         setOwnedSessions(data.owned)

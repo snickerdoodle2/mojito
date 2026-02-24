@@ -327,16 +327,16 @@ export const listTerminalPermissions = createServerFn({
  * List terminal sessions owned by or shared with the user
  */
 export const listUserTerminalSessions = createServerFn({
-  method: 'GET',
+  method: 'POST',
 }).handler(
-  async (options: { userId: string; accessToken: string }) => {
-    const supabase = getAuthenticatedSupabaseClient(options.accessToken)
+  async ({ data }: { data: { userId: string; accessToken: string } }) => {
+    const supabase = getAuthenticatedSupabaseClient(data.accessToken)
 
     // Fetch sessions created by the user with creator profile
     const { data: ownedSessions, error: ownedError } = await supabase
       .from('terminal_sessions')
       .select('*, user_profiles!terminal_sessions_creator_id_fkey(username, avatar_url)')
-      .eq('creator_id', options.userId)
+      .eq('creator_id', data.userId)
       .order('created_at', { ascending: false })
 
     if (ownedError) {
@@ -353,7 +353,7 @@ export const listUserTerminalSessions = createServerFn({
           user_profiles!terminal_sessions_creator_id_fkey(username, avatar_url)
         )
       `)
-      .eq('user_id', options.userId)
+      .eq('user_id', data.userId)
       .order('created_at', { ascending: false })
 
     if (permError) {
