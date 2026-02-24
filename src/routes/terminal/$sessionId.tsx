@@ -1,6 +1,7 @@
 import { createFileRoute, useParams, Link, useRouter } from '@tanstack/react-router'
 import { TerminalWrapper } from '../../components/TerminalWrapper'
 import { TerminalInvitations } from '../../components/TerminalInvitations'
+import { TerminalUsers } from '../../components/TerminalUsers'
 import { ArrowLeft, Share2, CheckCircle, Terminal, Loader2, Lock } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { Button } from '#/components/ui/button'
@@ -24,6 +25,7 @@ function TerminalSessionPage() {
   const [accessToken, setAccessToken] = useState<string | null>(null)
   const [sessionLoading, setSessionLoading] = useState(true)
   const [sessionError, setSessionError] = useState<string | null>(null)
+  const [creatorUsername, setCreatorUsername] = useState<string | null>(null)
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -65,6 +67,19 @@ function TerminalSessionPage() {
         })
 
         setSession(sessionData)
+
+        // Fetch creator username
+        if (sessionData.creator_id) {
+          const { data: creatorProfile } = await supabase
+            .from('user_profiles')
+            .select('username')
+            .eq('id', sessionData.creator_id)
+            .single()
+
+          if (creatorProfile) {
+            setCreatorUsername(creatorProfile.username)
+          }
+        }
       } catch (err) {
         console.error('Failed to fetch session:', err)
         setSessionError(
@@ -232,16 +247,26 @@ function TerminalSessionPage() {
           />
         </div>
 
-        {/* Invitations Sidebar (Owner Only) */}
-        {session.accessLevel === 'owner' && (
-          <div className="w-80 overflow-auto">
+        {/* Sidebar */}
+        <div className="w-80 overflow-auto space-y-4">
+          {/* Current Users List */}
+          <TerminalUsers
+            sessionId={sessionId}
+            userId={user.id}
+            accessToken={accessToken}
+            creatorId={session.creator_id}
+            creatorUsername={creatorUsername || undefined}
+          />
+
+          {/* Invitations (Owner Only) */}
+          {session.accessLevel === 'owner' && (
             <TerminalInvitations
               sessionId={sessionId}
               userId={user.id}
               accessToken={accessToken}
             />
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   )
