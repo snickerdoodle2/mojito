@@ -23,27 +23,50 @@ export class TerminalManager {
    * are still marked as "active" in the database.
    */
   static async cleanupStaleSessionsOnStartup(): Promise<void> {
-    if (startupCleanupDone) return
+    if (startupCleanupDone) {
+      console.log('[TerminalManager] Startup cleanup already done, skipping')
+      return
+    }
     startupCleanupDone = true
 
     try {
       console.log('[TerminalManager] Running startup cleanup for stale sessions')
       const supabase = getServiceRoleSupabaseClient()
 
+      // First check how many active sessions exist
+      const { data: activeSessions, error: countError } = await supabase
+        .from('terminal_sessions')
+        .select('id, status')
+        .eq('status', 'active')
+
+      console.log('[TerminalManager] Found active sessions:', activeSessions?.length || 0)
+      if (activeSessions && activeSessions.length > 0) {
+        console.log('[TerminalManager] Active session IDs:', activeSessions.map(s => s.id))
+      }
+
+      if (countError) {
+        console.error('[TerminalManager] Error checking active sessions:', countError)
+        return
+      }
+
+      // Update them to error status (without metadata for now to avoid JSON issues)
       const { data, error } = await supabase
         .from('terminal_sessions')
         .update({
           status: 'error',
           updated_at: new Date().toISOString(),
-          metadata: { error: 'Server restarted - session terminated' }
         })
         .eq('status', 'active')
         .select('id')
 
       if (error) {
         console.error('[TerminalManager] Failed to cleanup stale sessions:', error)
+        console.error('[TerminalManager] Error details:', JSON.stringify(error))
       } else {
-        console.log(`[TerminalManager] Cleaned up ${data?.length || 0} stale sessions`)
+        console.log(`[TerminalManager] Successfully cleaned up ${data?.length || 0} stale sessions`)
+        if (data && data.length > 0) {
+          console.log('[TerminalManager] Cleaned session IDs:', data.map(s => s.id))
+        }
       }
     } catch (err) {
       console.error('[TerminalManager] Exception during startup cleanup:', err)
