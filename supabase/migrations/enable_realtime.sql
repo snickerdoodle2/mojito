@@ -23,9 +23,22 @@ ALTER TABLE terminal_permissions REPLICA IDENTITY FULL;
 -- The supabase_realtime publication is used by Supabase's Realtime server
 -- to broadcast postgres changes to subscribed clients
 
--- Remove tables if they're already in the publication (idempotent)
-ALTER PUBLICATION supabase_realtime DROP TABLE IF EXISTS terminal_sessions;
-ALTER PUBLICATION supabase_realtime DROP TABLE IF EXISTS terminal_permissions;
+-- Remove tables from publication if they exist (ignore errors if not present)
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime DROP TABLE terminal_sessions;
+EXCEPTION
+  WHEN undefined_table THEN NULL;
+  WHEN undefined_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime DROP TABLE terminal_permissions;
+EXCEPTION
+  WHEN undefined_table THEN NULL;
+  WHEN undefined_object THEN NULL;
+END $$;
 
 -- Add tables to the publication
 ALTER PUBLICATION supabase_realtime ADD TABLE terminal_sessions;
