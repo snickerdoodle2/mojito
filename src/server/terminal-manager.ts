@@ -26,23 +26,28 @@ export class TerminalManager {
     if (startupCleanupDone) return
     startupCleanupDone = true
 
-    console.log('[TerminalManager] Running startup cleanup for stale sessions')
-    const supabase = getServiceRoleSupabaseClient()
+    try {
+      console.log('[TerminalManager] Running startup cleanup for stale sessions')
+      const supabase = getServiceRoleSupabaseClient()
 
-    const { data, error } = await supabase
-      .from('terminal_sessions')
-      .update({
-        status: 'error',
-        updated_at: new Date().toISOString(),
-        metadata: { error: 'Server restarted - session terminated' }
-      })
-      .eq('status', 'active')
-      .select('id')
+      const { data, error } = await supabase
+        .from('terminal_sessions')
+        .update({
+          status: 'error',
+          updated_at: new Date().toISOString(),
+          metadata: { error: 'Server restarted - session terminated' }
+        })
+        .eq('status', 'active')
+        .select('id')
 
-    if (error) {
-      console.error('[TerminalManager] Failed to cleanup stale sessions:', error)
-    } else {
-      console.log(`[TerminalManager] Cleaned up ${data?.length || 0} stale sessions`)
+      if (error) {
+        console.error('[TerminalManager] Failed to cleanup stale sessions:', error)
+      } else {
+        console.log(`[TerminalManager] Cleaned up ${data?.length || 0} stale sessions`)
+      }
+    } catch (err) {
+      console.error('[TerminalManager] Exception during startup cleanup:', err)
+      // Don't throw - we don't want cleanup failures to block new session creation
     }
   }
 
@@ -54,10 +59,13 @@ export class TerminalManager {
     creatorId?: string
     accessToken?: string
   }): Promise<TerminalSession> {
-    // Run startup cleanup on first session creation
-    await this.cleanupStaleSessionsOnStartup()
+    try {
+      // Run startup cleanup on first session creation (don't await to avoid blocking)
+      this.cleanupStaleSessionsOnStartup().catch(err => {
+        console.error('[TerminalManager] Startup cleanup failed:', err)
+      })
 
-    console.log('[TerminalManager] Creating session with options:', options)
+      console.log('[TerminalManager] Creating session with options:', options)
 
     // Use authenticated client if accessToken provided, otherwise use server client
     const supabase = options.accessToken
@@ -84,9 +92,19 @@ export class TerminalManager {
       .select()
       .single()
 
-    if (error || !session) {
+    if (error) {
       console.error('[TerminalManager] Database error:', error)
-      throw new Error(`Failed to create session in database: ${error?.message}`)
+      throw new Error(`Failed to create session in database: ${error.message}`)
+    }
+
+    if (!session) {
+      console.error('[TerminalManager] No session returned from database')
+      throw new Error('Failed to create session: No data returned from database')
+    }
+
+    if (!session.id) {
+      console.error('[TerminalManager] Session missing id:', session)
+      throw new Error('Failed to create session: Session ID is missing')
     }
 
     console.log('[TerminalManager] Session created in database:', session.id)
