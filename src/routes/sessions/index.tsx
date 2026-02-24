@@ -39,6 +39,7 @@ function SessionsListPage() {
   const [error, setError] = useState<string | null>(null)
   const [closeDialogOpen, setCloseDialogOpen] = useState(false)
   const [sessionToClose, setSessionToClose] = useState<string | null>(null)
+  const [realtimeStatus, setRealtimeStatus] = useState<'connected' | 'connecting' | 'disconnected'>('connecting')
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -83,6 +84,70 @@ function SessionsListPage() {
       fetchSessions()
     }
   }, [user, isAuthLoading])
+
+  // Set up real-time subscriptions for session changes
+  useEffect(() => {
+    if (!user?.id) return
+
+    console.log('[Sessions] Setting up real-time subscriptions')
+
+    // Create a channel for postgres changes
+    const channel = supabase
+      .channel('sessions-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*', // Listen to all events (INSERT, UPDATE, DELETE)
+          schema: 'public',
+          table: 'terminal_sessions',
+          filter: `creator_id=eq.${user.id}`, // Only owned sessions
+        },
+        (payload) => {
+          console.log('[Sessions] terminal_sessions change:', payload)
+          // Refetch to get updated data with profiles
+          fetchSessions()
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'terminal_permissions',
+          filter: `user_id=eq.${user.id}`, // Only sessions shared with this user
+        },
+        (payload) => {
+          console.log('[Sessions] terminal_permissions change:', payload)
+          // Refetch to get updated shared sessions
+          fetchSessions()
+        }
+      )
+      .subscribe((status) => {
+        console.log('[Sessions] Subscription status:', status)
+        if (status === 'SUBSCRIBED') {
+          setRealtimeStatus('connected')
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          setRealtimeStatus('disconnected')
+        } else {
+          setRealtimeStatus('connecting')
+        }
+      })
+
+    // Cleanup subscription on unmount
+    return () => {
+      console.log('[Sessions] Cleaning up real-time subscriptions')
+      supabase.removeChannel(channel)
+    }
+  }, [user?.id])
+
+  // Show loading while checking auth
+  if (isAuthLoading || isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-lime-400 animate-spin" />
+      </div>
+    )
+  }
 
   // Show loading while checking auth
   if (isAuthLoading || isLoading) {
@@ -282,15 +347,37 @@ function SessionsListPage() {
 
       <div className="max-w-6xl mx-auto relative">
         {/* Header */}
-        <div className="flex items-center gap-5 mb-10 animate-fade-in">
-          <div className="p-4 rounded-2xl bg-gradient-to-br from-lime-500/20 to-emerald-500/20 border border-lime-500/30 shadow-lg shadow-lime-500/20">
-            <Terminal className="w-12 h-12 text-lime-400 drop-shadow-[0_0_12px_rgba(163,230,53,0.6)]" />
+        <div className="flex items-center justify-between mb-10 animate-fade-in">
+          <div className="flex items-center gap-5">
+            <div className="p-4 rounded-2xl bg-gradient-to-br from-lime-500/20 to-emerald-500/20 border border-lime-500/30 shadow-lg shadow-lime-500/20">
+              <Terminal className="w-12 h-12 text-lime-400 drop-shadow-[0_0_12px_rgba(163,230,53,0.6)]" />
+            </div>
+            <div>
+              <h1 className="text-5xl font-bold text-white mb-2 bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
+                My Sessions
+              </h1>
+              <p className="text-gray-400">Manage your terminal sessions</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-5xl font-bold text-white mb-2 bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
-              My Sessions
-            </h1>
-            <p className="text-gray-400">Manage your terminal sessions</p>
+
+          {/* Real-time status indicator */}
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/50 border border-slate-700/50">
+            <div
+              className={`w-2 h-2 rounded-full ${
+                realtimeStatus === 'connected'
+                  ? 'bg-lime-400 animate-pulse'
+                  : realtimeStatus === 'connecting'
+                  ? 'bg-yellow-400 animate-pulse'
+                  : 'bg-red-400'
+              }`}
+            />
+            <span className="text-xs text-gray-400">
+              {realtimeStatus === 'connected'
+                ? 'Live'
+                : realtimeStatus === 'connecting'
+                ? 'Connecting...'
+                : 'Offline'}
+            </span>
           </div>
         </div>
 
