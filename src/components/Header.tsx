@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Home, Menu, X, Terminal, Sparkles, List } from 'lucide-react'
+import { Home, Menu, X, Terminal, Sparkles } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import { cn } from '#/lib/utils'
 import AuthModal from './AuthModal'
@@ -127,22 +127,7 @@ export default function Header() {
               }}
             >
               <Terminal size={20} className="group-hover:scale-110 transition-transform" />
-              <span className="font-medium">Create Terminal</span>
-            </Link>
-          )}
-
-          {user && (
-            <Link
-              to="/sessions"
-              onClick={() => setIsOpen(false)}
-              className="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-800 transition-all mb-2 group"
-              activeProps={{
-                className:
-                  'flex items-center gap-3 p-3 rounded-lg bg-gradient-to-r from-lime-600 to-emerald-600 hover:from-lime-700 hover:to-emerald-700 transition-all mb-2 shadow-lg shadow-lime-500/30',
-              }}
-            >
-              <List size={20} className="group-hover:scale-110 transition-transform" />
-              <span className="font-medium">My Sessions</span>
+              <span className="font-medium">Terminal Sessions</span>
             </Link>
           )}
 
