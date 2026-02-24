@@ -374,7 +374,8 @@ export const listSessionUsers = createServerFn({
       data.accessToken
     )
 
-    const supabase = getAuthenticatedSupabaseClient(data.accessToken)
+    // Use service role client to bypass RLS after verifying access
+    const supabase = getServiceRoleSupabaseClient()
 
     // Fetch invited users (without trying to use foreign key relationship)
     const { data: permissions, error } = await supabase
