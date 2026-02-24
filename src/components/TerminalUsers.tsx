@@ -8,9 +8,17 @@ import {
   CardTitle,
 } from './ui/card'
 import { Badge } from './ui/badge'
-import { listTerminalPermissions } from '../server/terminal-sessions'
+import { listSessionUsers } from '../server/terminal-sessions'
 import { supabase } from '../lib/supabase'
-import type { TerminalPermission } from '../types/terminal'
+
+interface SessionUser {
+  user_id: string
+  permission_type: string
+  user_profiles?: {
+    username: string
+    avatar_url: string | null
+  }
+}
 
 interface TerminalUsersProps {
   sessionId: string
@@ -33,28 +41,29 @@ export function TerminalUsers({
   creatorId,
   creatorUsername,
 }: TerminalUsersProps) {
-  const [permissions, setPermissions] = useState<TerminalPermission[]>([])
+  const [sessionUsers, setSessionUsers] = useState<SessionUser[]>([])
   const [presenceState, setPresenceState] = useState<Record<string, PresenceState>>({})
   const [isLoading, setIsLoading] = useState(true)
 
-  // Fetch permissions (list of users who have access)
+  // Fetch users who have access (anyone with access can see this)
   useEffect(() => {
-    const fetchPermissions = async () => {
+    const fetchUsers = async () => {
       try {
-        const data = await listTerminalPermissions({
+        const data = await listSessionUsers({
           sessionId,
           userId,
           accessToken,
         })
-        setPermissions(data)
+        setSessionUsers(data)
+        console.log('[TerminalUsers] Loaded session users:', data)
       } catch (err) {
-        console.error('Failed to load permissions:', err)
+        console.error('Failed to load session users:', err)
       } finally {
         setIsLoading(false)
       }
     }
 
-    fetchPermissions()
+    fetchUsers()
   }, [sessionId, userId, accessToken])
 
   // Set up presence tracking
@@ -120,11 +129,11 @@ export function TerminalUsers({
       isOwner: true,
       isCurrentUser: creatorId === userId,
     },
-    ...permissions.map(p => ({
-      id: p.user_id,
-      username: p.user_profiles?.username || 'Unknown User',
+    ...sessionUsers.map(u => ({
+      id: u.user_id,
+      username: u.user_profiles?.username || 'Unknown User',
       isOwner: false,
-      isCurrentUser: p.user_id === userId,
+      isCurrentUser: u.user_id === userId,
     })),
   ]
 

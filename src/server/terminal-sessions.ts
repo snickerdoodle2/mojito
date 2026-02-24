@@ -318,7 +318,7 @@ export const revokeTerminalAccess = createServerFn({
 )
 
 /**
- * List all users with access to a terminal session
+ * List all users with access to a terminal session (owner only)
  */
 export const listTerminalPermissions = createServerFn({
   method: 'GET',
@@ -351,6 +351,46 @@ export const listTerminalPermissions = createServerFn({
 
     if (error) {
       throw new Error(`Failed to fetch permissions: ${error.message}`)
+    }
+
+    return data || []
+  }
+)
+
+/**
+ * List all users who have access to a session (for presence display)
+ * Anyone with access can see who else has access
+ */
+export const listSessionUsers = createServerFn({
+  method: 'GET',
+}).handler(
+  async (options: { sessionId: string; userId: string; accessToken: string }) => {
+    // Require at least read access (not just owner)
+    await requireSessionAccess(
+      options.sessionId,
+      options.userId,
+      options.accessToken
+    )
+
+    const supabase = getAuthenticatedSupabaseClient(options.accessToken)
+
+    // Fetch invited users
+    const { data, error } = await supabase
+      .from('terminal_permissions')
+      .select(
+        `
+        user_id,
+        permission_type,
+        user_profiles!terminal_permissions_user_id_fkey (
+          username,
+          avatar_url
+        )
+      `
+      )
+      .eq('session_id', options.sessionId)
+
+    if (error) {
+      throw new Error(`Failed to fetch session users: ${error.message}`)
     }
 
     return data || []
