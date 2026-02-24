@@ -46,27 +46,59 @@ export function TerminalUsers({
   const [isLoading, setIsLoading] = useState(true)
 
   // Fetch users who have access (anyone with access can see this)
-  useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const result = await listSessionUsers({
-          data: {
-            sessionId,
-            userId,
-            accessToken,
-          },
-        })
-        setSessionUsers(result)
-        console.log('[TerminalUsers] Loaded session users:', result)
-      } catch (err) {
-        console.error('Failed to load session users:', err)
-      } finally {
-        setIsLoading(false)
-      }
+  const fetchUsers = async () => {
+    try {
+      const result = await listSessionUsers({
+        data: {
+          sessionId,
+          userId,
+          accessToken,
+        },
+      })
+      setSessionUsers(result)
+      console.log('[TerminalUsers] Loaded session users:', result)
+    } catch (err) {
+      console.error('Failed to load session users:', err)
+    } finally {
+      setIsLoading(false)
     }
+  }
 
+  useEffect(() => {
     fetchUsers()
   }, [sessionId, userId, accessToken])
+
+  // Set up real-time subscription for permissions changes
+  useEffect(() => {
+    if (!sessionId) return
+
+    console.log('[TerminalUsers] Setting up permissions change subscription for session:', sessionId)
+
+    const permissionsChannel = supabase
+      .channel(`permissions-changes:${sessionId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'terminal_permissions',
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload) => {
+          console.log('[TerminalUsers] Permissions changed:', payload)
+          // Refetch users list when permissions change
+          fetchUsers()
+        }
+      )
+      .subscribe((status) => {
+        console.log('[TerminalUsers] Permissions subscription status:', status)
+      })
+
+    return () => {
+      console.log('[TerminalUsers] Cleaning up permissions subscription')
+      supabase.removeChannel(permissionsChannel)
+    }
+  }, [sessionId])
 
   // Set up presence tracking
   useEffect(() => {
