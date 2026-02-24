@@ -117,7 +117,10 @@ function SessionsListPage() {
           filter: `user_id=eq.${user.id}`, // Only sessions shared with this user
         },
         (payload) => {
-          console.log('[Sessions] terminal_permissions change:', payload)
+          console.log('[Sessions] terminal_permissions change detected!', payload)
+          console.log('[Sessions] Event type:', payload.eventType)
+          console.log('[Sessions] New record:', payload.new)
+          console.log('[Sessions] Old record:', payload.old)
           // Refetch to get updated shared sessions
           fetchSessions()
         }
