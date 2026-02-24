@@ -225,23 +225,34 @@ export class TerminalManager {
   }
 
   static async closeSession(sessionId: string): Promise<{ success: boolean }> {
+    console.log('[TerminalManager] Closing session:', sessionId)
     const session = activeSessions.get(sessionId)
 
     // Clean up active PTY session if it exists
     if (session) {
+      console.log('[TerminalManager] Killing active PTY session')
       session.pty.kill()
       await session.channel.unsubscribe()
       activeSessions.delete(sessionId)
+    } else {
+      console.log('[TerminalManager] Session not in memory, updating database only')
     }
 
     // Always update database status, even if session isn't in memory
     // (e.g., after server restart)
     const supabase = getServerSupabaseClient()
-    await supabase
+    const { data, error } = await supabase
       .from('terminal_sessions')
       .update({ status: 'closed', updated_at: new Date().toISOString() })
       .eq('id', sessionId)
+      .select()
 
+    if (error) {
+      console.error('[TerminalManager] Failed to update session status:', error)
+      throw new Error(`Failed to close session: ${error.message}`)
+    }
+
+    console.log('[TerminalManager] Database updated:', data)
     return { success: true }
   }
 

@@ -47,37 +47,38 @@ function SessionsListPage() {
     }
   }, [user, isAuthLoading, router])
 
+  // Fetch sessions function
+  const fetchSessions = async () => {
+    if (!user?.id) return
+
+    try {
+      const {
+        data: { session: authSession },
+      } = await supabase.auth.getSession()
+
+      if (!authSession?.access_token) {
+        throw new Error('No access token available')
+      }
+
+      const data = await listUserTerminalSessions({
+        data: {
+          userId: user.id,
+          accessToken: authSession.access_token,
+        },
+      })
+
+      setOwnedSessions(data.owned)
+      setInvitedSessions(data.invited)
+    } catch (err) {
+      console.error('Failed to fetch sessions:', err)
+      setError(err instanceof Error ? err.message : 'Failed to load sessions')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
   // Fetch sessions on mount
   useEffect(() => {
-    const fetchSessions = async () => {
-      if (!user?.id) return
-
-      try {
-        const {
-          data: { session: authSession },
-        } = await supabase.auth.getSession()
-
-        if (!authSession?.access_token) {
-          throw new Error('No access token available')
-        }
-
-        const data = await listUserTerminalSessions({
-          data: {
-            userId: user.id,
-            accessToken: authSession.access_token,
-          },
-        })
-
-        setOwnedSessions(data.owned)
-        setInvitedSessions(data.invited)
-      } catch (err) {
-        console.error('Failed to fetch sessions:', err)
-        setError(err instanceof Error ? err.message : 'Failed to load sessions')
-      } finally {
-        setIsLoading(false)
-      }
-    }
-
     if (!isAuthLoading && user) {
       fetchSessions()
     }
@@ -154,10 +155,8 @@ function SessionsListPage() {
         },
       })
 
-      // Reload sessions list
-      setOwnedSessions(prev =>
-        prev.map(s => (s.id === sessionId ? { ...s, status: 'closed' as const } : s))
-      )
+      // Refetch sessions from database to get updated status
+      await fetchSessions()
       setCloseDialogOpen(false)
       setSessionToClose(null)
     } catch (err) {
