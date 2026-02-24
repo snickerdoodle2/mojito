@@ -68,8 +68,18 @@ function SessionsListPage() {
         },
       })
 
-      setOwnedSessions(data.owned)
-      setInvitedSessions(data.invited)
+      console.log('[Sessions] Received data:', data)
+
+      // Safety check in case server returns undefined
+      if (!data) {
+        console.error('[Sessions] Server returned undefined')
+        setOwnedSessions([])
+        setInvitedSessions([])
+        return
+      }
+
+      setOwnedSessions(data.owned || [])
+      setInvitedSessions(data.invited || [])
     } catch (err) {
       console.error('Failed to fetch sessions:', err)
       setError(err instanceof Error ? err.message : 'Failed to load sessions')

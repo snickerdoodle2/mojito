@@ -364,7 +364,9 @@ export const listUserTerminalSessions = createServerFn({
   method: 'POST',
 }).handler(
   async ({ data }: { data: { userId: string; accessToken: string } }) => {
-    const supabase = getAuthenticatedSupabaseClient(data.accessToken)
+    try {
+      console.log('[listUserTerminalSessions] Fetching sessions for user:', data.userId)
+      const supabase = getAuthenticatedSupabaseClient(data.accessToken)
 
     // Fetch sessions created by the user
     const { data: ownedSessions, error: ownedError } = await supabase
@@ -431,9 +433,22 @@ export const listUserTerminalSessions = createServerFn({
       }
     })
 
-    return {
-      owned: ownedWithAccess,
-      invited: invitedWithAccess,
+      console.log('[listUserTerminalSessions] Returning data:', {
+        ownedCount: ownedWithAccess.length,
+        invitedCount: invitedWithAccess.length,
+      })
+
+      return {
+        owned: ownedWithAccess,
+        invited: invitedWithAccess,
+      }
+    } catch (error) {
+      console.error('[listUserTerminalSessions] Error:', error)
+      // Return empty arrays instead of throwing to prevent UI crash
+      return {
+        owned: [],
+        invited: [],
+      }
     }
   }
 )
