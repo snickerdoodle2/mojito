@@ -49,13 +49,15 @@ export function TerminalUsers({
   useEffect(() => {
     const fetchUsers = async () => {
       try {
-        const data = await listSessionUsers({
-          sessionId,
-          userId,
-          accessToken,
+        const result = await listSessionUsers({
+          data: {
+            sessionId,
+            userId,
+            accessToken,
+          },
         })
-        setSessionUsers(data)
-        console.log('[TerminalUsers] Loaded session users:', data)
+        setSessionUsers(result)
+        console.log('[TerminalUsers] Loaded session users:', result)
       } catch (err) {
         console.error('Failed to load session users:', err)
       } finally {

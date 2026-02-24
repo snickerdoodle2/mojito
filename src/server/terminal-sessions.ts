@@ -362,25 +362,25 @@ export const listTerminalPermissions = createServerFn({
  * Anyone with access can see who else has access
  */
 export const listSessionUsers = createServerFn({
-  method: 'GET',
+  method: 'POST',
 }).handler(
-  async (options: { sessionId: string; userId: string; accessToken: string }) => {
-    console.log('[listSessionUsers] Fetching users for session:', options.sessionId)
+  async ({ data }: { data: { sessionId: string; userId: string; accessToken: string } }) => {
+    console.log('[listSessionUsers] Fetching users for session:', data.sessionId)
 
     // Require at least read access (not just owner)
     await requireSessionAccess(
-      options.sessionId,
-      options.userId,
-      options.accessToken
+      data.sessionId,
+      data.userId,
+      data.accessToken
     )
 
-    const supabase = getAuthenticatedSupabaseClient(options.accessToken)
+    const supabase = getAuthenticatedSupabaseClient(data.accessToken)
 
     // Fetch invited users (without trying to use foreign key relationship)
     const { data: permissions, error } = await supabase
       .from('terminal_permissions')
       .select('user_id, permission_type')
-      .eq('session_id', options.sessionId)
+      .eq('session_id', data.sessionId)
 
     console.log('[listSessionUsers] Permissions query result:', { permissions, error })
 
