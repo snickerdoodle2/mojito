@@ -52,20 +52,18 @@ export class TerminalManager {
   }
 
   static async createSession(options: {
-  static async createSession(options: {
     shell?: string
     cols?: number
     rows?: number
     creatorId?: string
     accessToken?: string
   }): Promise<TerminalSession> {
-    try {
-      // Run startup cleanup on first session creation (don't await to avoid blocking)
-      this.cleanupStaleSessionsOnStartup().catch(err => {
-        console.error('[TerminalManager] Startup cleanup failed:', err)
-      })
+    // Run startup cleanup on first session creation (don't await to avoid blocking)
+    this.cleanupStaleSessionsOnStartup().catch(err => {
+      console.error('[TerminalManager] Startup cleanup failed:', err)
+    })
 
-      console.log('[TerminalManager] Creating session with options:', options)
+    console.log('[TerminalManager] Creating session with options:', options)
 
     // Use authenticated client if accessToken provided, otherwise use server client
     const supabase = options.accessToken
