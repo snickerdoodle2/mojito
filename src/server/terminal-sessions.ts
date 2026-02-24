@@ -365,6 +365,8 @@ export const listSessionUsers = createServerFn({
   method: 'GET',
 }).handler(
   async (options: { sessionId: string; userId: string; accessToken: string }) => {
+    console.log('[listSessionUsers] Fetching users for session:', options.sessionId)
+
     // Require at least read access (not just owner)
     await requireSessionAccess(
       options.sessionId,
@@ -374,26 +376,48 @@ export const listSessionUsers = createServerFn({
 
     const supabase = getAuthenticatedSupabaseClient(options.accessToken)
 
-    // Fetch invited users
-    const { data, error } = await supabase
+    // Fetch invited users (without trying to use foreign key relationship)
+    const { data: permissions, error } = await supabase
       .from('terminal_permissions')
-      .select(
-        `
-        user_id,
-        permission_type,
-        user_profiles!terminal_permissions_user_id_fkey (
-          username,
-          avatar_url
-        )
-      `
-      )
+      .select('user_id, permission_type')
       .eq('session_id', options.sessionId)
 
+    console.log('[listSessionUsers] Permissions query result:', { permissions, error })
+
     if (error) {
+      console.error('[listSessionUsers] Error fetching permissions:', error)
       throw new Error(`Failed to fetch session users: ${error.message}`)
     }
 
-    return data || []
+    if (!permissions || permissions.length === 0) {
+      console.log('[listSessionUsers] No permissions found')
+      return []
+    }
+
+    // Fetch user profiles separately
+    const userIds = permissions.map(p => p.user_id)
+    const { data: profiles, error: profileError } = await supabase
+      .from('user_profiles')
+      .select('id, username, avatar_url')
+      .in('id', userIds)
+
+    console.log('[listSessionUsers] Profiles query result:', { profiles, profileError })
+
+    if (profileError) {
+      console.error('[listSessionUsers] Error fetching profiles:', profileError)
+      throw new Error(`Failed to fetch user profiles: ${profileError.message}`)
+    }
+
+    // Merge permissions with profiles
+    const profileMap = new Map(profiles?.map(p => [p.id, p]) || [])
+    const result = permissions.map(p => ({
+      user_id: p.user_id,
+      permission_type: p.permission_type,
+      user_profiles: profileMap.get(p.user_id) || null,
+    }))
+
+    console.log('[listSessionUsers] Returning merged data:', result)
+    return result
   }
 )
 
