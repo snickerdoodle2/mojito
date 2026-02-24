@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Users, User, Crown, Circle } from 'lucide-react'
 import {
   Card,
@@ -46,7 +46,8 @@ export function TerminalUsers({
   const [isLoading, setIsLoading] = useState(true)
 
   // Fetch users who have access (anyone with access can see this)
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
+    console.log('[TerminalUsers] Fetching users...')
     try {
       const result = await listSessionUsers({
         data: {
@@ -62,15 +63,18 @@ export function TerminalUsers({
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [sessionId, userId, accessToken])
 
   useEffect(() => {
     fetchUsers()
-  }, [sessionId, userId, accessToken])
+  }, [fetchUsers])
 
   // Set up real-time subscription for permissions changes
   useEffect(() => {
-    if (!sessionId) return
+    if (!sessionId) {
+      console.log('[TerminalUsers] No sessionId, skipping subscription')
+      return
+    }
 
     console.log('[TerminalUsers] Setting up permissions change subscription for session:', sessionId)
 
@@ -85,20 +89,29 @@ export function TerminalUsers({
           filter: `session_id=eq.${sessionId}`,
         },
         (payload) => {
-          console.log('[TerminalUsers] Permissions changed:', payload)
+          console.log('[TerminalUsers] ✅ Permissions changed!', payload)
+          console.log('[TerminalUsers] Event type:', payload.eventType)
+          console.log('[TerminalUsers] New data:', payload.new)
+          console.log('[TerminalUsers] Old data:', payload.old)
+          console.log('[TerminalUsers] Refetching users...')
           // Refetch users list when permissions change
           fetchUsers()
         }
       )
       .subscribe((status) => {
         console.log('[TerminalUsers] Permissions subscription status:', status)
+        if (status === 'SUBSCRIBED') {
+          console.log('[TerminalUsers] ✅ Successfully subscribed to permissions changes')
+        } else if (status === 'CHANNEL_ERROR') {
+          console.error('[TerminalUsers] ❌ Channel error')
+        }
       })
 
     return () => {
       console.log('[TerminalUsers] Cleaning up permissions subscription')
       supabase.removeChannel(permissionsChannel)
     }
-  }, [sessionId])
+  }, [sessionId, fetchUsers])
 
   // Set up presence tracking
   useEffect(() => {
