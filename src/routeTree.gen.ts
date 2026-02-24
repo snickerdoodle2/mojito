@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TerminalIndexRouteImport } from './routes/terminal/index'
+import { Route as SessionsIndexRouteImport } from './routes/sessions/index'
 import { Route as TerminalSessionIdRouteImport } from './routes/terminal/$sessionId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const TerminalIndexRoute = TerminalIndexRouteImport.update({
   path: '/terminal/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SessionsIndexRoute = SessionsIndexRouteImport.update({
+  id: '/sessions/',
+  path: '/sessions/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TerminalSessionIdRoute = TerminalSessionIdRouteImport.update({
   id: '/terminal/$sessionId',
   path: '/terminal/$sessionId',
@@ -32,30 +38,34 @@ const TerminalSessionIdRoute = TerminalSessionIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/terminal/$sessionId': typeof TerminalSessionIdRoute
+  '/sessions/': typeof SessionsIndexRoute
   '/terminal/': typeof TerminalIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/terminal/$sessionId': typeof TerminalSessionIdRoute
+  '/sessions': typeof SessionsIndexRoute
   '/terminal': typeof TerminalIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/terminal/$sessionId': typeof TerminalSessionIdRoute
+  '/sessions/': typeof SessionsIndexRoute
   '/terminal/': typeof TerminalIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/terminal/$sessionId' | '/terminal/'
+  fullPaths: '/' | '/terminal/$sessionId' | '/sessions/' | '/terminal/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/terminal/$sessionId' | '/terminal'
-  id: '__root__' | '/' | '/terminal/$sessionId' | '/terminal/'
+  to: '/' | '/terminal/$sessionId' | '/sessions' | '/terminal'
+  id: '__root__' | '/' | '/terminal/$sessionId' | '/sessions/' | '/terminal/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   TerminalSessionIdRoute: typeof TerminalSessionIdRoute
+  SessionsIndexRoute: typeof SessionsIndexRoute
   TerminalIndexRoute: typeof TerminalIndexRoute
 }
 
@@ -75,6 +85,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TerminalIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sessions/': {
+      id: '/sessions/'
+      path: '/sessions'
+      fullPath: '/sessions/'
+      preLoaderRoute: typeof SessionsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terminal/$sessionId': {
       id: '/terminal/$sessionId'
       path: '/terminal/$sessionId'
@@ -88,6 +105,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   TerminalSessionIdRoute: TerminalSessionIdRoute,
+  SessionsIndexRoute: SessionsIndexRoute,
   TerminalIndexRoute: TerminalIndexRoute,
 }
 export const routeTree = rootRouteImport

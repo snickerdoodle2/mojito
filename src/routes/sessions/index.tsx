@@ -1,0 +1,389 @@
+import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
+import { useState, useEffect } from 'react'
+import { Terminal, Users, Loader2, Lock, Clock, User, XCircle } from 'lucide-react'
+import { listUserTerminalSessions, closeTerminalSession } from '../../server/terminal-sessions'
+import { Button } from '#/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '#/components/ui/card'
+import { Badge } from '#/components/ui/badge'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#/components/ui/alert-dialog'
+import { useAuth } from '#/contexts/AuthContext'
+import { supabase } from '#/lib/supabase'
+import type { SessionWithAccess } from '#/types/terminal'
+
+export const Route = createFileRoute('/sessions/')({
+  component: SessionsListPage,
+})
+
+function SessionsListPage() {
+  const navigate = useNavigate()
+  const router = useRouter()
+  const { auth: user, isAuthLoading } = useAuth()
+  const [ownedSessions, setOwnedSessions] = useState<SessionWithAccess[]>([])
+  const [invitedSessions, setInvitedSessions] = useState<SessionWithAccess[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false)
+  const [sessionToClose, setSessionToClose] = useState<string | null>(null)
+
+  // Redirect if not authenticated
+  useEffect(() => {
+    if (!isAuthLoading && !user) {
+      router.history.push('/')
+    }
+  }, [user, isAuthLoading, router])
+
+  // Fetch sessions on mount
+  useEffect(() => {
+    const fetchSessions = async () => {
+      if (!user?.id) return
+
+      try {
+        const {
+          data: { session: authSession },
+        } = await supabase.auth.getSession()
+
+        if (!authSession?.access_token) {
+          throw new Error('No access token available')
+        }
+
+        const data = await listUserTerminalSessions({
+          userId: user.id,
+          accessToken: authSession.access_token,
+        })
+
+        setOwnedSessions(data.owned)
+        setInvitedSessions(data.invited)
+      } catch (err) {
+        console.error('Failed to fetch sessions:', err)
+        setError(err instanceof Error ? err.message : 'Failed to load sessions')
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    if (!isAuthLoading && user) {
+      fetchSessions()
+    }
+  }, [user, isAuthLoading])
+
+  // Show loading while checking auth
+  if (isAuthLoading || isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-lime-400 animate-spin" />
+      </div>
+    )
+  }
+
+  // Don't render if not authenticated
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center p-8">
+        <Card className="max-w-md border-slate-700/50">
+          <CardHeader>
+            <CardTitle>Authentication Required</CardTitle>
+            <CardDescription>
+              You need to sign in to view your terminal sessions.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-gray-400">
+              Redirecting to home page...
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  // Show error if fetch failed
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center p-8">
+        <Card className="max-w-md border-slate-700/50">
+          <CardHeader>
+            <CardTitle>Error Loading Sessions</CardTitle>
+            <CardDescription>{error}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button
+              onClick={() => window.location.reload()}
+              variant="gradient"
+              className="w-full"
+            >
+              Try Again
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  const handleCloseSession = async (sessionId: string) => {
+    try {
+      const {
+        data: { session: authSession },
+      } = await supabase.auth.getSession()
+
+      if (!authSession?.access_token || !user?.id) {
+        throw new Error('Authentication required')
+      }
+
+      await closeTerminalSession({
+        sessionId,
+        userId: user.id,
+        accessToken: authSession.access_token,
+      })
+
+      // Reload sessions list
+      setOwnedSessions(prev =>
+        prev.map(s => (s.id === sessionId ? { ...s, status: 'closed' as const } : s))
+      )
+      setCloseDialogOpen(false)
+      setSessionToClose(null)
+    } catch (err) {
+      console.error('Failed to close session:', err)
+      alert(
+        `Failed to close session: ${err instanceof Error ? err.message : 'Unknown error'}`
+      )
+    }
+  }
+
+  const formatRelativeTime = (dateString: string) => {
+    const date = new Date(dateString)
+    const now = new Date()
+    const diffMs = now.getTime() - date.getTime()
+    const diffMins = Math.floor(diffMs / 60000)
+    const diffHours = Math.floor(diffMins / 60)
+    const diffDays = Math.floor(diffHours / 24)
+
+    if (diffMins < 1) return 'just now'
+    if (diffMins < 60) return `${diffMins} minute${diffMins === 1 ? '' : 's'} ago`
+    if (diffHours < 24) return `${diffHours} hour${diffHours === 1 ? '' : 's'} ago`
+    return `${diffDays} day${diffDays === 1 ? '' : 's'} ago`
+  }
+
+  const statusVariants: Record<string, 'success' | 'secondary' | 'destructive'> = {
+    active: 'success',
+    closed: 'secondary',
+    error: 'destructive',
+  }
+
+  const SessionCard = ({
+    session,
+    isOwner,
+  }: {
+    session: SessionWithAccess
+    isOwner: boolean
+  }) => (
+    <Card
+      className="border-slate-700/50 hover:border-lime-500/30 transition-all cursor-pointer group"
+      onClick={() => navigate({ to: `/terminal/${session.id}` })}
+    >
+      <CardContent className="p-6">
+        <div className="flex items-start gap-4">
+          <div className="p-3 rounded-xl bg-gradient-to-br from-lime-500/20 to-emerald-500/20 border border-lime-500/30 group-hover:scale-110 transition-transform">
+            <Terminal className="w-6 h-6 text-lime-400" />
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <div className="flex items-start justify-between gap-2 mb-2">
+              <div className="flex-1 min-w-0">
+                <h3 className="font-mono text-sm text-gray-400 mb-1">
+                  {session.id.slice(0, 8)}...
+                </h3>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge variant={statusVariants[session.status]}>
+                    {session.status.charAt(0).toUpperCase() + session.status.slice(1)}
+                  </Badge>
+                  {!isOwner && (
+                    <Badge variant="warning" className="flex items-center gap-1">
+                      <Lock className="w-3 h-3" />
+                      Read-Only
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              {isOwner && session.status === 'active' && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={e => {
+                    e.stopPropagation()
+                    setSessionToClose(session.id)
+                    setCloseDialogOpen(true)
+                  }}
+                  className="hover:bg-red-500/20 hover:text-red-400"
+                >
+                  <XCircle className="w-4 h-4" />
+                  Close
+                </Button>
+              )}
+            </div>
+
+            <div className="space-y-1 text-sm text-gray-400">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4" />
+                <span>Created {formatRelativeTime(session.created_at)}</span>
+              </div>
+              {!isOwner && (
+                <div className="flex items-center gap-2">
+                  <User className="w-4 h-4" />
+                  <span>Owner: {session.creator_username}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4">
+              <Button
+                variant="gradient"
+                size="sm"
+                className="w-full sm:w-auto"
+                onClick={e => {
+                  e.stopPropagation()
+                  navigate({ to: `/terminal/${session.id}` })
+                }}
+              >
+                View Session
+              </Button>
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 p-8">
+      {/* Background decoration */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-1/4 right-1/4 w-96 h-96 bg-lime-500/10 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute bottom-1/4 left-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl animate-pulse [animation-delay:1s]" />
+      </div>
+
+      <div className="max-w-6xl mx-auto relative">
+        {/* Header */}
+        <div className="flex items-center gap-5 mb-10 animate-fade-in">
+          <div className="p-4 rounded-2xl bg-gradient-to-br from-lime-500/20 to-emerald-500/20 border border-lime-500/30 shadow-lg shadow-lime-500/20">
+            <Terminal className="w-12 h-12 text-lime-400 drop-shadow-[0_0_12px_rgba(163,230,53,0.6)]" />
+          </div>
+          <div>
+            <h1 className="text-5xl font-bold text-white mb-2 bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
+              My Sessions
+            </h1>
+            <p className="text-gray-400">Manage your terminal sessions</p>
+          </div>
+        </div>
+
+        {/* Owned Sessions */}
+        <div className="mb-12">
+          <h2 className="text-2xl font-bold text-white mb-4 flex items-center gap-2">
+            <Terminal className="w-6 h-6 text-lime-400" />
+            My Sessions
+          </h2>
+
+          {ownedSessions.length === 0 ? (
+            <Card className="border-slate-700/50">
+              <CardContent className="p-12 text-center">
+                <div className="p-6 rounded-2xl bg-gradient-to-br from-lime-500/20 to-emerald-500/20 border border-lime-500/30 inline-block mb-4">
+                  <Terminal className="w-16 h-16 text-lime-400" />
+                </div>
+                <h3 className="text-xl font-semibold text-white mb-2">
+                  No Terminal Sessions Yet
+                </h3>
+                <p className="text-gray-400 mb-6">
+                  Create your first terminal session to get started
+                </p>
+                <Button
+                  variant="gradient"
+                  size="lg"
+                  onClick={() => navigate({ to: '/terminal' })}
+                >
+                  Create Your First Session
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {ownedSessions.map(session => (
+                <SessionCard key={session.id} session={session} isOwner={true} />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Shared Sessions */}
+        <div>
+          <h2 className="text-2xl font-bold text-white mb-4 flex items-center gap-2">
+            <Users className="w-6 h-6 text-lime-400" />
+            Shared with Me
+          </h2>
+
+          {invitedSessions.length === 0 ? (
+            <Card className="border-slate-700/50">
+              <CardContent className="p-12 text-center">
+                <div className="p-6 rounded-2xl bg-gradient-to-br from-lime-500/20 to-emerald-500/20 border border-lime-500/30 inline-block mb-4">
+                  <Users className="w-16 h-16 text-lime-400" />
+                </div>
+                <h3 className="text-xl font-semibold text-white mb-2">
+                  No Shared Sessions
+                </h3>
+                <p className="text-gray-400">
+                  Sessions shared with you will appear here
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {invitedSessions.map(session => (
+                <SessionCard key={session.id} session={session} isOwner={false} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Close Confirmation Dialog */}
+      <AlertDialog open={closeDialogOpen} onOpenChange={setCloseDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close Terminal Session?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will close the terminal session and disconnect all users. This action
+              cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (sessionToClose) {
+                  handleCloseSession(sessionToClose)
+                }
+              }}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              Close Session
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}

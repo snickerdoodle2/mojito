@@ -14,6 +14,15 @@ export interface TerminalSessionWithAccess extends TerminalSession {
   accessLevel: 'owner' | 'read'
 }
 
+export interface SessionWithAccess extends TerminalSession {
+  accessLevel: 'owner' | 'read'
+  creator_username: string
+  user_profiles?: {
+    username: string
+    avatar_url: string | null
+  }
+}
+
 export interface TerminalPermission {
   id: string
   session_id: string

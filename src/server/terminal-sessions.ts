@@ -322,3 +322,62 @@ export const listTerminalPermissions = createServerFn({
     return data || []
   }
 )
+
+/**
+ * List terminal sessions owned by or shared with the user
+ */
+export const listUserTerminalSessions = createServerFn({
+  method: 'GET',
+}).handler(
+  async (options: { userId: string; accessToken: string }) => {
+    const supabase = getAuthenticatedSupabaseClient(options.accessToken)
+
+    // Fetch sessions created by the user with creator profile
+    const { data: ownedSessions, error: ownedError } = await supabase
+      .from('terminal_sessions')
+      .select('*, user_profiles!terminal_sessions_creator_id_fkey(username, avatar_url)')
+      .eq('creator_id', options.userId)
+      .order('created_at', { ascending: false })
+
+    if (ownedError) {
+      throw new Error(`Failed to fetch owned sessions: ${ownedError.message}`)
+    }
+
+    // Fetch sessions where user has been invited with creator profile
+    const { data: permissions, error: permError } = await supabase
+      .from('terminal_permissions')
+      .select(`
+        permission_type,
+        terminal_sessions!terminal_permissions_session_id_fkey (
+          *,
+          user_profiles!terminal_sessions_creator_id_fkey(username, avatar_url)
+        )
+      `)
+      .eq('user_id', options.userId)
+      .order('created_at', { ascending: false })
+
+    if (permError) {
+      throw new Error(`Failed to fetch invited sessions: ${permError.message}`)
+    }
+
+    // Transform data to include access level
+    const ownedWithAccess = (ownedSessions || []).map(session => ({
+      ...session,
+      accessLevel: 'owner' as const,
+      creator_username: session.user_profiles?.username || 'Unknown',
+    }))
+
+    const invitedWithAccess = (permissions || [])
+      .filter(p => p.terminal_sessions)
+      .map(p => ({
+        ...p.terminal_sessions,
+        accessLevel: 'read' as const,
+        creator_username: p.terminal_sessions.user_profiles?.username || 'Unknown',
+      }))
+
+    return {
+      owned: ownedWithAccess,
+      invited: invitedWithAccess,
+    }
+  }
+)
