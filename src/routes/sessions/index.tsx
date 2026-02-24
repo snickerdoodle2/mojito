@@ -271,10 +271,21 @@ function SessionsListPage() {
   }: {
     session: SessionWithAccess
     isOwner: boolean
-  }) => (
+  }) => {
+    const isErrored = session.status === 'error'
+    const isClosed = session.status === 'closed'
+    const canAccess = session.status === 'active'
+
+    return (
     <Card
-      className="border-slate-700/50 hover:border-lime-500/30 transition-all cursor-pointer group"
-      onClick={() => navigate({ to: `/terminal/${session.id}` })}
+      className={`border-slate-700/50 transition-all ${
+        canAccess ? 'hover:border-lime-500/30 cursor-pointer' : 'opacity-75'
+      } group`}
+      onClick={() => {
+        if (canAccess) {
+          navigate({ to: `/terminal/${session.id}` })
+        }
+      }}
     >
       <CardContent className="p-6">
         <div className="flex items-start gap-4">
@@ -331,24 +342,32 @@ function SessionsListPage() {
               )}
             </div>
 
-            <div className="mt-4">
-              <Button
-                variant="gradient"
-                size="sm"
-                className="w-full sm:w-auto"
-                onClick={e => {
-                  e.stopPropagation()
-                  navigate({ to: `/terminal/${session.id}` })
-                }}
-              >
-                View Session
-              </Button>
+            <div className="mt-4 flex gap-2">
+              {canAccess ? (
+                <Button
+                  variant="gradient"
+                  size="sm"
+                  className="w-full sm:w-auto"
+                  onClick={e => {
+                    e.stopPropagation()
+                    navigate({ to: `/terminal/${session.id}` })
+                  }}
+                >
+                  View Session
+                </Button>
+              ) : (
+                <div className="text-sm text-gray-500">
+                  {isErrored && '⚠️ Session terminated - create a new one'}
+                  {isClosed && 'Session closed'}
+                </div>
+              )}
             </div>
           </div>
         </div>
       </CardContent>
     </Card>
-  )
+    )
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 p-8">

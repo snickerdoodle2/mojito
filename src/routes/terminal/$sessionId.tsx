@@ -113,6 +113,42 @@ function TerminalSessionPage() {
     )
   }
 
+  // Block access to errored or closed sessions
+  if (session.status === 'error' || session.status === 'closed') {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center p-8">
+        <Card className="max-w-md border-slate-700/50">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Terminal className="w-5 h-5 text-red-400" />
+              {session.status === 'error' ? 'Session Terminated' : 'Session Closed'}
+            </CardTitle>
+            <CardDescription>
+              {session.status === 'error'
+                ? 'This terminal session was terminated (likely due to server restart). The shell process is no longer running.'
+                : 'This terminal session has been closed by the owner.'
+              }
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Link to="/terminal">
+              <Button variant="gradient" className="w-full">
+                <Terminal className="w-4 h-4" />
+                Create New Session
+              </Button>
+            </Link>
+            <Link to="/sessions">
+              <Button variant="outline" className="w-full">
+                <ArrowLeft className="w-4 h-4" />
+                View All Sessions
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
 
   const shareUrl =
     typeof window !== 'undefined'
