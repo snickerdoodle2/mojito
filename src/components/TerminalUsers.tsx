@@ -198,19 +198,17 @@ export function TerminalUsers({
               return (
                 <div
                   key={user.id}
-                  className={`flex items-center gap-3 p-3 rounded-lg transition-all ${
-                    isAttached
-                      ? 'bg-lime-500/10 border border-lime-500/30'
-                      : 'bg-slate-800/50 border border-slate-700/50'
-                  }`}
+                  className={`flex items-center gap-3 p-3 rounded-lg transition-all ${isAttached
+                    ? 'bg-lime-500/10 border border-lime-500/30'
+                    : 'bg-slate-800/50 border border-slate-700/50'
+                    }`}
                 >
                   <div className="relative">
                     <div
-                      className={`p-2 rounded-lg ${
-                        isAttached
-                          ? 'bg-lime-500/20 text-lime-400'
-                          : 'bg-slate-700/50 text-gray-400'
-                      }`}
+                      className={`p-2 rounded-lg ${isAttached
+                        ? 'bg-lime-500/20 text-lime-400'
+                        : 'bg-slate-700/50 text-gray-400'
+                        }`}
                     >
                       <User className="w-4 h-4" />
                     </div>
@@ -221,9 +219,8 @@ export function TerminalUsers({
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className={`text-sm font-medium ${
-                        isAttached ? 'text-white' : 'text-gray-400'
-                      }`}>
+                      <span className={`text-sm font-medium ${isAttached ? 'text-white' : 'text-gray-400'
+                        }`}>
                         {user.username}
                       </span>
                       {user.isOwner && (
