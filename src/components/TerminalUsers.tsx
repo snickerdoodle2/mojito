@@ -69,17 +69,25 @@ export function TerminalUsers({
     fetchUsers()
   }, [fetchUsers])
 
-  // Set up real-time subscription for permissions changes
+  // Set up presence tracking AND permissions subscription (combined in one channel)
   useEffect(() => {
     if (!sessionId) {
-      console.log('[TerminalUsers] No sessionId, skipping subscription')
+      console.log('[TerminalUsers] No sessionId, skipping subscriptions')
       return
     }
 
-    console.log('[TerminalUsers] Setting up permissions change subscription for session:', sessionId)
+    console.log('[TerminalUsers] Setting up combined channel for session:', sessionId)
 
-    const permissionsChannel = supabase
-      .channel(`permissions-changes:${sessionId}`)
+    const channel = supabase.channel(`terminal-users:${sessionId}`, {
+      config: {
+        presence: {
+          key: userId,
+        },
+      },
+    })
+
+    // Listen to permissions changes
+    channel
       .on(
         'postgres_changes',
         {
@@ -98,35 +106,6 @@ export function TerminalUsers({
           fetchUsers()
         }
       )
-      .subscribe((status) => {
-        console.log('[TerminalUsers] Permissions subscription status:', status)
-        if (status === 'SUBSCRIBED') {
-          console.log('[TerminalUsers] ✅ Successfully subscribed to permissions changes')
-        } else if (status === 'CHANNEL_ERROR') {
-          console.error('[TerminalUsers] ❌ Channel error')
-        }
-      })
-
-    return () => {
-      console.log('[TerminalUsers] Cleaning up permissions subscription')
-      supabase.removeChannel(permissionsChannel)
-    }
-  }, [sessionId, fetchUsers])
-
-  // Set up presence tracking
-  useEffect(() => {
-    console.log('[TerminalUsers] Setting up presence for session:', sessionId)
-
-    const channel = supabase.channel(`terminal-presence:${sessionId}`, {
-      config: {
-        presence: {
-          key: userId,
-        },
-      },
-    })
-
-    // Track presence
-    channel
       .on('presence', { event: 'sync' }, () => {
         const state = channel.presenceState()
         console.log('[TerminalUsers] Presence sync:', state)
@@ -147,26 +126,29 @@ export function TerminalUsers({
         console.log('[TerminalUsers] User left:', key, leftPresences)
       })
       .subscribe(async (status) => {
-        console.log('[TerminalUsers] Presence subscription status:', status)
+        console.log('[TerminalUsers] Combined channel status:', status)
         if (status === 'SUBSCRIBED') {
+          console.log('[TerminalUsers] ✅ Successfully subscribed to permissions changes and presence')
           // Track current user's presence
           const presenceData = {
             user_id: userId,
-            username: 'Current User', // We'll get this from user profile if needed
+            username: 'Current User',
             joined_at: new Date().toISOString(),
           }
 
           const trackStatus = await channel.track(presenceData)
           console.log('[TerminalUsers] Tracking presence:', trackStatus)
+        } else if (status === 'CHANNEL_ERROR') {
+          console.error('[TerminalUsers] ❌ Channel error')
         }
       })
 
     return () => {
-      console.log('[TerminalUsers] Cleaning up presence')
+      console.log('[TerminalUsers] Cleaning up combined channel')
       channel.untrack()
       supabase.removeChannel(channel)
     }
-  }, [sessionId, userId])
+  }, [sessionId, userId, fetchUsers])
 
   // Build list of all users (creator + invited)
   const allUsers = [
