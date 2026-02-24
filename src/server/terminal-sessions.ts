@@ -332,10 +332,10 @@ export const listUserTerminalSessions = createServerFn({
   async ({ data }: { data: { userId: string; accessToken: string } }) => {
     const supabase = getAuthenticatedSupabaseClient(data.accessToken)
 
-    // Fetch sessions created by the user with creator profile
+    // Fetch sessions created by the user
     const { data: ownedSessions, error: ownedError } = await supabase
       .from('terminal_sessions')
-      .select('*, user_profiles!terminal_sessions_creator_id_fkey(username, avatar_url)')
+      .select('*')
       .eq('creator_id', data.userId)
       .order('created_at', { ascending: false })
 
@@ -343,16 +343,19 @@ export const listUserTerminalSessions = createServerFn({
       throw new Error(`Failed to fetch owned sessions: ${ownedError.message}`)
     }
 
-    // Fetch sessions where user has been invited with creator profile
+    // Fetch creator profiles for owned sessions
+    const creatorIds = [...new Set(ownedSessions?.map(s => s.creator_id).filter(Boolean) || [])]
+    const { data: ownedProfiles } = await supabase
+      .from('user_profiles')
+      .select('id, username, avatar_url')
+      .in('id', creatorIds.length > 0 ? creatorIds : [''])
+
+    const profileMap = new Map(ownedProfiles?.map(p => [p.id, p]) || [])
+
+    // Fetch sessions where user has been invited
     const { data: permissions, error: permError } = await supabase
       .from('terminal_permissions')
-      .select(`
-        permission_type,
-        terminal_sessions!terminal_permissions_session_id_fkey (
-          *,
-          user_profiles!terminal_sessions_creator_id_fkey(username, avatar_url)
-        )
-      `)
+      .select('permission_type, session_id, terminal_sessions(*)')
       .eq('user_id', data.userId)
       .order('created_at', { ascending: false })
 
@@ -360,20 +363,39 @@ export const listUserTerminalSessions = createServerFn({
       throw new Error(`Failed to fetch invited sessions: ${permError.message}`)
     }
 
-    // Transform data to include access level
-    const ownedWithAccess = (ownedSessions || []).map(session => ({
-      ...session,
-      accessLevel: 'owner' as const,
-      creator_username: session.user_profiles?.username || 'Unknown',
-    }))
+    // Get invited sessions and their creator profiles
+    const invitedSessions = permissions
+      ?.map(p => p.terminal_sessions)
+      .filter(Boolean) || []
 
-    const invitedWithAccess = (permissions || [])
-      .filter(p => p.terminal_sessions)
-      .map(p => ({
-        ...p.terminal_sessions,
+    const invitedCreatorIds = [...new Set(invitedSessions.map(s => s.creator_id).filter(Boolean))]
+    const { data: invitedProfiles } = await supabase
+      .from('user_profiles')
+      .select('id, username, avatar_url')
+      .in('id', invitedCreatorIds.length > 0 ? invitedCreatorIds : [''])
+
+    const invitedProfileMap = new Map(invitedProfiles?.map(p => [p.id, p]) || [])
+
+    // Transform data to include access level and creator username
+    const ownedWithAccess = (ownedSessions || []).map(session => {
+      const profile = profileMap.get(session.creator_id)
+      return {
+        ...session,
+        accessLevel: 'owner' as const,
+        creator_username: profile?.username || 'Unknown',
+        user_profiles: profile,
+      }
+    })
+
+    const invitedWithAccess = invitedSessions.map(session => {
+      const profile = invitedProfileMap.get(session.creator_id)
+      return {
+        ...session,
         accessLevel: 'read' as const,
-        creator_username: p.terminal_sessions.user_profiles?.username || 'Unknown',
-      }))
+        creator_username: profile?.username || 'Unknown',
+        user_profiles: profile,
+      }
+    })
 
     return {
       owned: ownedWithAccess,
