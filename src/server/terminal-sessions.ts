@@ -171,6 +171,28 @@ export const getTerminalSession = createServerFn({
       throw new Error(`Failed to fetch session: ${error.message}`)
     }
 
+    // Check if session is marked as active but not actually running
+    // This can happen after server restart
+    if (session.status === 'active') {
+      const isRunning = TerminalManager.isSessionRunning(data.sessionId)
+      if (!isRunning) {
+        console.warn('[getTerminalSession] Session marked active but not running, marking as error')
+
+        // Mark as error in database
+        const serviceSupabase = getServiceRoleSupabaseClient()
+        await serviceSupabase
+          .from('terminal_sessions')
+          .update({
+            status: 'error',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', data.sessionId)
+
+        // Update local session object
+        session.status = 'error'
+      }
+    }
+
     return { ...session, accessLevel }
   }
 )

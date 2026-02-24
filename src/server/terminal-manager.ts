@@ -13,7 +13,40 @@ interface PtySession {
 
 const activeSessions = new Map<string, PtySession>()
 
+// Track if we've run the startup cleanup
+let startupCleanupDone = false
+
 export class TerminalManager {
+  /**
+   * Mark all active sessions as closed on server startup.
+   * This handles the case where the server restarted but sessions
+   * are still marked as "active" in the database.
+   */
+  static async cleanupStaleSessionsOnStartup(): Promise<void> {
+    if (startupCleanupDone) return
+    startupCleanupDone = true
+
+    console.log('[TerminalManager] Running startup cleanup for stale sessions')
+    const supabase = getServiceRoleSupabaseClient()
+
+    const { data, error } = await supabase
+      .from('terminal_sessions')
+      .update({
+        status: 'error',
+        updated_at: new Date().toISOString(),
+        metadata: { error: 'Server restarted - session terminated' }
+      })
+      .eq('status', 'active')
+      .select('id')
+
+    if (error) {
+      console.error('[TerminalManager] Failed to cleanup stale sessions:', error)
+    } else {
+      console.log(`[TerminalManager] Cleaned up ${data?.length || 0} stale sessions`)
+    }
+  }
+
+  static async createSession(options: {
   static async createSession(options: {
     shell?: string
     cols?: number
@@ -21,6 +54,9 @@ export class TerminalManager {
     creatorId?: string
     accessToken?: string
   }): Promise<TerminalSession> {
+    // Run startup cleanup on first session creation
+    await this.cleanupStaleSessionsOnStartup()
+
     console.log('[TerminalManager] Creating session with options:', options)
 
     // Use authenticated client if accessToken provided, otherwise use server client
@@ -265,6 +301,10 @@ export class TerminalManager {
   static getSessionBuffer(sessionId: string): string[] {
     const session = activeSessions.get(sessionId)
     return session ? session.buffer : []
+  }
+
+  static isSessionRunning(sessionId: string): boolean {
+    return activeSessions.has(sessionId)
   }
 }
 
