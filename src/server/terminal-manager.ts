@@ -1,5 +1,5 @@
 import * as pty from 'node-pty'
-import { getServerSupabaseClient } from '../lib/supabase-server'
+import { getServerSupabaseClient, getServiceRoleSupabaseClient } from '../lib/supabase-server'
 import { getAuthenticatedSupabaseClient } from '../lib/supabase-auth-server'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import type { TerminalSession } from '../types/terminal'
@@ -240,7 +240,8 @@ export class TerminalManager {
 
     // Always update database status, even if session isn't in memory
     // (e.g., after server restart)
-    const supabase = getServerSupabaseClient()
+    // Use service role client to bypass RLS since we've already checked ownership
+    const supabase = getServiceRoleSupabaseClient()
     const { data, error } = await supabase
       .from('terminal_sessions')
       .update({ status: 'closed', updated_at: new Date().toISOString() })
@@ -252,7 +253,12 @@ export class TerminalManager {
       throw new Error(`Failed to close session: ${error.message}`)
     }
 
-    console.log('[TerminalManager] Database updated:', data)
+    if (!data || data.length === 0) {
+      console.warn('[TerminalManager] Update succeeded but no rows affected. Session may not exist:', sessionId)
+    } else {
+      console.log('[TerminalManager] Database updated successfully. Updated session:', JSON.stringify(data[0]))
+    }
+
     return { success: true }
   }
 
