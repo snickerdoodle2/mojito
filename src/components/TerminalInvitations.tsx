@@ -88,10 +88,12 @@ export function TerminalInvitations({
   const handleRevoke = async (revokeUserId: string) => {
     try {
       await revokeTerminalAccess({
-        sessionId,
-        revokeUserId,
-        userId,
-        accessToken,
+        data: {
+          sessionId,
+          revokeUserId,
+          userId,
+          accessToken,
+        },
       })
 
       setSuccessMessage('Access revoked successfully')

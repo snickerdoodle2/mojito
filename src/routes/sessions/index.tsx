@@ -147,9 +147,11 @@ function SessionsListPage() {
       }
 
       await closeTerminalSession({
-        sessionId,
-        userId: user.id,
-        accessToken: authSession.access_token,
+        data: {
+          sessionId,
+          userId: user.id,
+          accessToken: authSession.access_token,
+        },
       })
 
       // Reload sessions list

@@ -78,24 +78,28 @@ export const createTerminalSession = createServerFn({
 export const resizeTerminal = createServerFn({
   method: 'POST',
 }).handler(
-  async (options: {
-    sessionId: string
-    cols: number
-    rows: number
-    userId: string
-    accessToken: string
+  async ({
+    data,
+  }: {
+    data: {
+      sessionId: string
+      cols: number
+      rows: number
+      userId: string
+      accessToken: string
+    }
   }) => {
     // Only owners can resize terminals
     await requireSessionOwnership(
-      options.sessionId,
-      options.userId,
-      options.accessToken
+      data.sessionId,
+      data.userId,
+      data.accessToken
     )
 
     return await TerminalManager.resizeSession(
-      options.sessionId,
-      options.cols,
-      options.rows
+      data.sessionId,
+      data.cols,
+      data.rows
     )
   }
 )
@@ -103,15 +107,19 @@ export const resizeTerminal = createServerFn({
 export const closeTerminalSession = createServerFn({
   method: 'POST',
 }).handler(
-  async (options: { sessionId: string; userId: string; accessToken: string }) => {
+  async ({
+    data,
+  }: {
+    data: { sessionId: string; userId: string; accessToken: string }
+  }) => {
     // Only owners can close terminals
     await requireSessionOwnership(
-      options.sessionId,
-      options.userId,
-      options.accessToken
+      data.sessionId,
+      data.userId,
+      data.accessToken
     )
 
-    return await TerminalManager.closeSession(options.sessionId)
+    return await TerminalManager.closeSession(data.sessionId)
   }
 )
 
@@ -254,26 +262,30 @@ export const inviteUserToTerminal = createServerFn({
 export const revokeTerminalAccess = createServerFn({
   method: 'POST',
 }).handler(
-  async (options: {
-    sessionId: string
-    revokeUserId: string
-    userId: string
-    accessToken: string
+  async ({
+    data,
+  }: {
+    data: {
+      sessionId: string
+      revokeUserId: string
+      userId: string
+      accessToken: string
+    }
   }) => {
     // Only session owner can revoke
     await requireSessionOwnership(
-      options.sessionId,
-      options.userId,
-      options.accessToken
+      data.sessionId,
+      data.userId,
+      data.accessToken
     )
 
-    const supabase = getAuthenticatedSupabaseClient(options.accessToken)
+    const supabase = getAuthenticatedSupabaseClient(data.accessToken)
 
     const { error } = await supabase
       .from('terminal_permissions')
       .delete()
-      .eq('session_id', options.sessionId)
-      .eq('user_id', options.revokeUserId)
+      .eq('session_id', data.sessionId)
+      .eq('user_id', data.revokeUserId)
 
     if (error) {
       throw new Error(`Failed to revoke permission: ${error.message}`)
