@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { useState, useEffect } from 'react'
-import { Terminal, Users, Loader2, Lock, Clock, User, XCircle } from 'lucide-react'
+import { Terminal, Users, Loader2, Lock, Pencil, Clock, User, XCircle } from 'lucide-react'
 import { listUserTerminalSessions, closeTerminalSession } from '../../server/terminal-sessions'
 import { Button } from '#/components/ui/button'
 import {
@@ -286,10 +286,16 @@ function SessionsListPage() {
                   <Badge variant={statusVariants[session.status]}>
                     {session.status.charAt(0).toUpperCase() + session.status.slice(1)}
                   </Badge>
-                  {!isOwner && (
+                  {session.accessLevel === 'read' && (
                     <Badge variant="warning" className="flex items-center gap-1">
                       <Lock className="w-3 h-3" />
                       Read-Only
+                    </Badge>
+                  )}
+                  {session.accessLevel === 'write' && (
+                    <Badge variant="destructive" className="flex items-center gap-1">
+                      <Pencil className="w-3 h-3" />
+                      Write
                     </Badge>
                   )}
                 </div>

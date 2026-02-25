@@ -157,12 +157,14 @@ export function TerminalUsers({
       username: creatorUsername || 'Session Owner',
       isOwner: true,
       isCurrentUser: creatorId === userId,
+      permissionType: null as 'read' | 'write' | null,
     },
     ...sessionUsers.map(u => ({
       id: u.user_id,
       username: u.user_profiles?.username || 'Unknown User',
       isOwner: false,
       isCurrentUser: u.user_id === userId,
+      permissionType: u.permission_type,
     })),
   ]
 
@@ -230,11 +232,17 @@ export function TerminalUsers({
                         <Badge variant="secondary" className="text-xs">You</Badge>
                       )}
                     </div>
-                    <div className="text-xs text-gray-500">
+                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
                       {isAttached ? (
                         <span className="text-lime-400 font-medium">Attached</span>
                       ) : (
                         <span>Not attached</span>
+                      )}
+                      {user.permissionType === 'write' && (
+                        <Badge variant="destructive" className="text-xs py-0">Write</Badge>
+                      )}
+                      {user.permissionType === 'read' && (
+                        <Badge variant="info" className="text-xs py-0">Read</Badge>
                       )}
                     </div>
                   </div>

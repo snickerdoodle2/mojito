@@ -204,6 +204,11 @@ function TerminalSessionPage() {
                     Read-Only
                   </Badge>
                 )}
+                {session.accessLevel === 'write' && (
+                  <Badge variant="destructive" className="flex items-center gap-1">
+                    Write Access
+                  </Badge>
+                )}
               </h1>
               <p className="text-xs text-gray-500 font-mono">
                 {sessionId.slice(0, 8)}...

@@ -1,6 +1,6 @@
 import { getAuthenticatedSupabaseClient } from './supabase-auth-server'
 
-export type TerminalAccessLevel = 'owner' | 'read' | 'none'
+export type TerminalAccessLevel = 'owner' | 'read' | 'write' | 'none'
 
 /**
  * Checks what level of access a user has to a terminal session.
@@ -50,7 +50,11 @@ export async function checkTerminalAccess(
       .eq('user_id', userId)
       .single()
 
-    if (permission && permission.permission_type === 'read') {
+    if (permission?.permission_type === 'write') {
+      return 'write'
+    }
+
+    if (permission?.permission_type === 'read') {
       return 'read'
     }
 

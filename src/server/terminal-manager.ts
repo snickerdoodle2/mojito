@@ -3,7 +3,7 @@ import { getServerSupabaseClient, getServiceRoleSupabaseClient } from '../lib/su
 import { getAuthenticatedSupabaseClient } from '../lib/supabase-auth-server'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import type { TerminalSession } from '../types/terminal'
-import { requireSessionOwnership } from '../lib/terminal-authorization'
+import { checkTerminalAccess } from '../lib/terminal-authorization'
 
 interface PtySession {
   pty: pty.IPty
@@ -150,8 +150,12 @@ export class TerminalManager {
           }
 
           try {
-            // Only session owners can send input
-            await requireSessionOwnership(session.id, userId, accessToken)
+            // Allow owners and users with write permission to send input
+            const access = await checkTerminalAccess(session.id, userId, accessToken)
+            if (access !== 'owner' && access !== 'write') {
+              console.warn('[TerminalManager] Input rejected: insufficient permissions')
+              return
+            }
             ptySession.pty.write(payload.payload.data)
           } catch (err) {
             console.warn(
@@ -169,7 +173,11 @@ export class TerminalManager {
 
           try {
             // Only session owners can resize
-            await requireSessionOwnership(session.id, userId, accessToken)
+            const resizeAccess = await checkTerminalAccess(session.id, userId, accessToken)
+            if (resizeAccess !== 'owner') {
+              console.warn('[TerminalManager] Resize rejected: not owner')
+              return
+            }
             ptySession.pty.resize(newCols, newRows)
 
             // Update database

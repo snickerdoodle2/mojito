@@ -11,11 +11,11 @@ export interface TerminalSession {
 }
 
 export interface TerminalSessionWithAccess extends TerminalSession {
-  accessLevel: 'owner' | 'read'
+  accessLevel: 'owner' | 'read' | 'write'
 }
 
 export interface SessionWithAccess extends TerminalSession {
-  accessLevel: 'owner' | 'read'
+  accessLevel: 'owner' | 'read' | 'write'
   creator_username: string
   user_profiles?: {
     username: string
@@ -28,7 +28,7 @@ export interface TerminalPermission {
   session_id: string
   user_id: string
   granted_by: string
-  permission_type: 'read'
+  permission_type: 'read' | 'write'
   created_at: string
   user_profiles?: {
     username: string

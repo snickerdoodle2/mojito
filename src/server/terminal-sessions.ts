@@ -208,6 +208,7 @@ export const inviteUserToTerminal = createServerFn({
         invitedUsername: string
         userId: string
         accessToken: string
+        permissionType?: 'read' | 'write'
       }
   )
   .handler(async ({ data }) => {
@@ -259,7 +260,7 @@ export const inviteUserToTerminal = createServerFn({
         session_id: data.sessionId,
         user_id: invitedUserId,
         granted_by: data.userId,
-        permission_type: 'read',
+        permission_type: data.permissionType ?? 'read',
       })
       .select()
       .single()
@@ -307,6 +308,45 @@ export const revokeTerminalAccess = createServerFn({
 
     if (error) {
       throw new Error(`Failed to revoke permission: ${error.message}`)
+    }
+
+    return { success: true }
+  })
+
+/**
+ * Update a user's permission type for a terminal session (owner only)
+ */
+export const updateTerminalPermission = createServerFn({
+  method: 'POST',
+})
+  .inputValidator(
+    (data: unknown) =>
+      data as {
+        sessionId: string
+        targetUserId: string
+        permissionType: 'read' | 'write'
+        userId: string
+        accessToken: string
+      }
+  )
+  .handler(async ({ data }) => {
+    // Only session owner can update permissions
+    await requireSessionOwnership(
+      data.sessionId,
+      data.userId,
+      data.accessToken
+    )
+
+    const supabase = getAuthenticatedSupabaseClient(data.accessToken)
+
+    const { error } = await supabase
+      .from('terminal_permissions')
+      .update({ permission_type: data.permissionType })
+      .eq('session_id', data.sessionId)
+      .eq('user_id', data.targetUserId)
+
+    if (error) {
+      throw new Error(`Failed to update permission: ${error.message}`)
     }
 
     return { success: true }
@@ -478,12 +518,17 @@ export const listUserTerminalSessions = createServerFn({
       throw new Error(`Failed to fetch invited sessions: ${permError.message}`)
     }
 
-    // Get invited sessions and their creator profiles
-    const invitedSessions = (permissions
-      .map(p => p.terminal_sessions) as unknown as (TerminalSession | null)[])
-      .filter(Boolean) as TerminalSession[]
+    // Get invited sessions with their permission types and creator profiles
+    const invitedEntries = permissions
+      .map(p => ({
+        session: p.terminal_sessions as unknown as TerminalSession | null,
+        permissionType: p.permission_type as 'read' | 'write',
+      }))
+      .filter((entry): entry is { session: TerminalSession; permissionType: 'read' | 'write' } =>
+        entry.session !== null
+      )
 
-    const invitedCreatorIds = [...new Set(invitedSessions.map(s => s.creator_id).filter(Boolean))]
+    const invitedCreatorIds = [...new Set(invitedEntries.map(e => e.session.creator_id).filter(Boolean))]
     const { data: invitedProfiles } = await supabase
       .from('user_profiles')
       .select('id, username, avatar_url')
@@ -502,11 +547,11 @@ export const listUserTerminalSessions = createServerFn({
       }
     })
 
-    const invitedWithAccess = invitedSessions.map(session => {
+    const invitedWithAccess = invitedEntries.map(({ session, permissionType }) => {
       const profile = invitedProfileMap.get(session.creator_id)
       return {
         ...session,
-        accessLevel: 'read' as const,
+        accessLevel: permissionType,
         creator_username: profile?.username || 'Unknown',
         user_profiles: profile,
       }
