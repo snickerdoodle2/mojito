@@ -56,9 +56,7 @@ export function useTerminalSession(options: UseTerminalSessionOptions) {
           })
 
           if (onOutputRef.current && buffer.length > 0) {
-            buffer.forEach((data) => {
-              onOutputRef.current!(data)
-            })
+            onOutputRef.current(buffer)
           }
         } else if (options.autoCreate) {
           // Create new session

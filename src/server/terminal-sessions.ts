@@ -133,7 +133,7 @@ export const getTerminalBuffer = createServerFn({
     // Require at least read access
     await requireSessionAccess(data.sessionId, data.userId, data.accessToken)
 
-    return TerminalManager.getSessionBuffer(data.sessionId)
+    return TerminalManager.getSessionScrollback(data.sessionId)
   })
 
 export const getTerminalSession = createServerFn({

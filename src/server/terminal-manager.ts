@@ -8,7 +8,7 @@ import { checkTerminalAccess } from '../lib/terminal-authorization'
 interface PtySession {
   pty: pty.IPty
   channel: RealtimeChannel
-  buffer: string[]
+  scrollback: string
 }
 
 const activeSessions = new Map<string, PtySession>()
@@ -234,17 +234,12 @@ export class TerminalManager {
     const ptySession: PtySession = {
       pty: ptyProcess,
       channel,
-      buffer: [],
+      scrollback: '',
     }
 
     // Listen to PTY output and broadcast to channel
     ptyProcess.onData((data) => {
-      ptySession.buffer.push(data)
-
-      // Keep buffer size reasonable
-      if (ptySession.buffer.length > 1000) {
-        ptySession.buffer.shift()
-      }
+      ptySession.scrollback += data
 
       // Broadcast to all clients via channel
       channel.send({
@@ -345,9 +340,9 @@ export class TerminalManager {
     return { success: true }
   }
 
-  static getSessionBuffer(sessionId: string): string[] {
+  static getSessionScrollback(sessionId: string): string {
     const session = activeSessions.get(sessionId)
-    return session ? session.buffer : []
+    return session ? session.scrollback : ''
   }
 
   static isSessionRunning(sessionId: string): boolean {

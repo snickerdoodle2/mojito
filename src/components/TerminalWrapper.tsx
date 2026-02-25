@@ -29,8 +29,15 @@ export function TerminalWrapper({
   const inputTimerRef = useRef<NodeJS.Timeout | null>(null)
   const DEBOUNCE_MS = 8 // Reduced for better responsiveness
 
+  // Queue output that arrives before the terminal is mounted
+  const pendingScrollbackRef = useRef<string>('')
+
   const handleOutput = useCallback((data: string) => {
-    terminalRef.current?.write(data)
+    if (terminalRef.current) {
+      terminalRef.current.write(data)
+    } else {
+      pendingScrollbackRef.current += data
+    }
   }, [])
 
   const handleClose = useCallback((exitCode?: number) => {
@@ -64,6 +71,15 @@ export function TerminalWrapper({
       }
     }
   }, [readOnly, isClosed, sendInput])
+
+  // Flush pending scrollback once the terminal is mounted (after loading)
+  useEffect(() => {
+    if (!session || !terminalRef.current) return
+    if (pendingScrollbackRef.current) {
+      terminalRef.current.write(pendingScrollbackRef.current)
+      pendingScrollbackRef.current = ''
+    }
+  }, [session])
 
   // Cleanup timer on unmount or when session closes
   useEffect(() => {
