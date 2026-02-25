@@ -74,8 +74,7 @@ export default function AuthModal({ isOpen, onClose, mode, onModeChange }: AuthM
       {/* Backdrop */}
       <div
         className={cn(
-          'fixed inset-0 bg-black/60 backdrop-blur-sm z-50 transition-opacity duration-300',
-          isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          'fixed inset-0 bg-black/60 backdrop-blur-sm z-50 transition-opacity duration-300 opacity-100'
         )}
         onClick={handleClose}
       />

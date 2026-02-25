@@ -1,5 +1,6 @@
 import { useRef, useState, useCallback, useEffect } from 'react'
-import { Terminal, type TerminalHandle } from './Terminal'
+import { Terminal } from './Terminal'
+import type { TerminalHandle } from './Terminal'
 import { useTerminalSession } from '../hooks/useTerminalSession'
 import { Loader2, AlertTriangle } from 'lucide-react'
 import { Badge } from './ui/badge'

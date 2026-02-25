@@ -39,9 +39,7 @@ export function TerminalInvitations({
   const loadPermissions = async () => {
     try {
       const data = await listTerminalPermissions({
-        sessionId,
-        userId,
-        accessToken,
+        data: { sessionId, userId, accessToken },
       })
       setPermissions(data)
     } catch (err) {
@@ -180,7 +178,7 @@ export function TerminalInvitations({
                   ) : (
                     <div className="w-8 h-8 rounded-full bg-gradient-to-br from-lime-500/20 to-emerald-500/20 flex items-center justify-center">
                       <span className="text-lime-400 font-medium text-sm">
-                        {permission.user_profiles?.username?.[0]?.toUpperCase() ||
+                        {permission.user_profiles?.username.charAt(0).toUpperCase() ||
                           '?'}
                       </span>
                     </div>

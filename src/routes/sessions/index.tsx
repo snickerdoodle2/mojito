@@ -70,16 +70,8 @@ function SessionsListPage() {
 
       console.log('[Sessions] Received data:', data)
 
-      // Safety check in case server returns undefined
-      if (!data) {
-        console.error('[Sessions] Server returned undefined')
-        setOwnedSessions([])
-        setInvitedSessions([])
-        return
-      }
-
-      setOwnedSessions(data.owned || [])
-      setInvitedSessions(data.invited || [])
+      setOwnedSessions(data.owned)
+      setInvitedSessions(data.invited)
     } catch (err) {
       console.error('Failed to fetch sessions:', err)
       setError(err instanceof Error ? err.message : 'Failed to load sessions')
@@ -139,10 +131,10 @@ function SessionsListPage() {
         console.log('[Sessions] Subscription status:', status)
         if (status === 'SUBSCRIBED') {
           setRealtimeStatus('connected')
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           setRealtimeStatus('disconnected')
         } else {
-          setRealtimeStatus('connecting')
+          setRealtimeStatus('disconnected')
         }
       })
 
@@ -152,15 +144,6 @@ function SessionsListPage() {
       supabase.removeChannel(channel)
     }
   }, [user?.id])
-
-  // Show loading while checking auth
-  if (isAuthLoading || isLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 text-lime-400 animate-spin" />
-      </div>
-    )
-  }
 
   // Show loading while checking auth
   if (isAuthLoading || isLoading) {
@@ -221,7 +204,7 @@ function SessionsListPage() {
         data: { session: authSession },
       } = await supabase.auth.getSession()
 
-      if (!authSession?.access_token || !user?.id) {
+      if (!authSession?.access_token || !user.id) {
         throw new Error('Authentication required')
       }
 

@@ -34,14 +34,14 @@ export class TerminalManager {
       const supabase = getServiceRoleSupabaseClient()
 
       // First check how many active sessions exist
-      const { data: activeSessions, error: countError } = await supabase
+      const { data: staleSessions, error: countError } = await supabase
         .from('terminal_sessions')
         .select('id, status')
         .eq('status', 'active')
 
-      console.log('[TerminalManager] Found active sessions:', activeSessions?.length || 0)
-      if (activeSessions && activeSessions.length > 0) {
-        console.log('[TerminalManager] Active session IDs:', activeSessions.map(s => s.id))
+      console.log('[TerminalManager] Found active sessions:', staleSessions?.length || 0)
+      if (staleSessions && staleSessions.length > 0) {
+        console.log('[TerminalManager] Active session IDs:', staleSessions.map(s => s.id))
       }
 
       if (countError) {
@@ -63,8 +63,8 @@ export class TerminalManager {
         console.error('[TerminalManager] Failed to cleanup stale sessions:', error)
         console.error('[TerminalManager] Error details:', JSON.stringify(error))
       } else {
-        console.log(`[TerminalManager] Successfully cleaned up ${data?.length || 0} stale sessions`)
-        if (data && data.length > 0) {
+        console.log(`[TerminalManager] Successfully cleaned up ${data.length} stale sessions`)
+        if (data.length > 0) {
           console.log('[TerminalManager] Cleaned session IDs:', data.map(s => s.id))
         }
       }
@@ -153,10 +153,10 @@ export class TerminalManager {
             // Only session owners can send input
             await requireSessionOwnership(session.id, userId, accessToken)
             ptySession.pty.write(payload.payload.data)
-          } catch (error) {
+          } catch (err) {
             console.warn(
               '[TerminalManager] Input rejected:',
-              error instanceof Error ? error.message : 'Unauthorized'
+              err instanceof Error ? err.message : 'Unauthorized'
             )
           }
         })
@@ -164,27 +164,27 @@ export class TerminalManager {
           const ptySession = activeSessions.get(session.id)
           if (!ptySession) return
 
-          const { userId, accessToken, cols, rows } = payload.payload
-          if (!userId || !accessToken || !cols || !rows) return
+          const { userId, accessToken, cols: newCols, rows: newRows } = payload.payload
+          if (!userId || !accessToken || !newCols || !newRows) return
 
           try {
             // Only session owners can resize
             await requireSessionOwnership(session.id, userId, accessToken)
-            ptySession.pty.resize(cols, rows)
+            ptySession.pty.resize(newCols, newRows)
 
             // Update database
             await supabase
               .from('terminal_sessions')
               .update({
-                cols,
-                rows,
+                cols: newCols,
+                rows: newRows,
                 updated_at: new Date().toISOString(),
               })
               .eq('id', session.id)
-          } catch (error) {
+          } catch (err) {
             console.warn(
               '[TerminalManager] Resize rejected:',
-              error instanceof Error ? error.message : 'Unauthorized'
+              err instanceof Error ? err.message : 'Unauthorized'
             )
           }
         })
@@ -328,7 +328,7 @@ export class TerminalManager {
       throw new Error(`Failed to close session: ${error.message}`)
     }
 
-    if (!data || data.length === 0) {
+    if (data.length === 0) {
       console.warn('[TerminalManager] Update succeeded but no rows affected. Session may not exist:', sessionId)
     } else {
       console.log('[TerminalManager] Database updated successfully. Updated session:', JSON.stringify(data[0]))

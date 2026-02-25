@@ -79,16 +79,8 @@ function TerminalIndexPage() {
 
       console.log('[Terminal] Received data:', data)
 
-      // Safety check in case server returns undefined
-      if (!data) {
-        console.error('[Terminal] Server returned undefined')
-        setOwnedSessions([])
-        setInvitedSessions([])
-        return
-      }
-
-      setOwnedSessions(data.owned || [])
-      setInvitedSessions(data.invited || [])
+      setOwnedSessions(data.owned)
+      setInvitedSessions(data.invited)
     } catch (err) {
       console.error('Failed to fetch sessions:', err)
       setError(err instanceof Error ? err.message : 'Failed to load sessions')
@@ -148,10 +140,10 @@ function TerminalIndexPage() {
         console.log('[Terminal] Subscription status:', status)
         if (status === 'SUBSCRIBED') {
           setRealtimeStatus('connected')
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           setRealtimeStatus('disconnected')
         } else {
-          setRealtimeStatus('connecting')
+          setRealtimeStatus('disconnected')
         }
       })
 
@@ -227,7 +219,7 @@ function TerminalIndexPage() {
         throw new Error('No access token available. Please sign in again.')
       }
 
-      if (!user?.id) {
+      if (!user.id) {
         throw new Error('No user ID available. Please sign in again.')
       }
 
@@ -242,10 +234,10 @@ function TerminalIndexPage() {
 
       console.log('[Terminal] Session created:', session.id)
       navigate({ to: `/terminal/${session.id}` })
-    } catch (error) {
-      console.error('Failed to create session:', error)
+    } catch (err) {
+      console.error('Failed to create session:', err)
       alert(
-        `Failed to create terminal session: ${error instanceof Error ? error.message : 'Unknown error'}`
+        `Failed to create terminal session: ${err instanceof Error ? err.message : 'Unknown error'}`
       )
       setIsCreating(false)
     }
@@ -257,7 +249,7 @@ function TerminalIndexPage() {
         data: { session: authSession },
       } = await supabase.auth.getSession()
 
-      if (!authSession?.access_token || !user?.id) {
+      if (!authSession?.access_token || !user.id) {
         throw new Error('Authentication required')
       }
 

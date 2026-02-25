@@ -171,11 +171,9 @@ function TerminalSessionPage() {
       : ''
 
   const copyShareLink = async () => {
-    if (typeof window !== 'undefined' && navigator.clipboard) {
-      await navigator.clipboard.writeText(shareUrl)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    }
+    await navigator.clipboard.writeText(shareUrl)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
   }
 
   return (
@@ -254,7 +252,7 @@ function TerminalSessionPage() {
             sessionId={sessionId}
             userId={user.id}
             accessToken={accessToken}
-            creatorId={session.creator_id}
+            creatorId={session.creator_id ?? ''}
             creatorUsername={creatorUsername || undefined}
           />
 

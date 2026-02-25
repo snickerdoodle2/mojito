@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import {
   createTerminalSession,
   getTerminalBuffer,
-  resizeTerminal,
 } from '../server/terminal-sessions'
 import type { TerminalSession } from '../types/terminal'
 import type { RealtimeChannel } from '@supabase/supabase-js'
@@ -18,7 +17,7 @@ interface UseTerminalSessionOptions {
   readOnly?: boolean
 }
 
-export function useTerminalSession(options: UseTerminalSessionOptions = {}) {
+export function useTerminalSession(options: UseTerminalSessionOptions) {
   const [session, setSession] = useState<TerminalSession | null>(null)
   const [isConnected, setIsConnected] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
@@ -64,10 +63,12 @@ export function useTerminalSession(options: UseTerminalSessionOptions = {}) {
         } else if (options.autoCreate) {
           // Create new session
           currentSession = await createTerminalSession({
-            cols: 80,
-            rows: 24,
-            userId: options.userId,
-            accessToken: options.accessToken,
+            data: {
+              cols: 80,
+              rows: 24,
+              userId: options.userId,
+              accessToken: options.accessToken,
+            },
           })
         } else {
           setIsLoading(false)

@@ -10,7 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "eslint",
+    "lint": "tsc --noEmit && eslint",
     "format": "prettier --check .",
     "check": "prettier --write . && eslint --fix"
   },

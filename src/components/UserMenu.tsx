@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { LogOut, User, Terminal } from 'lucide-react'
+import { LogOut, Terminal } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
-import { Button } from './ui/button'
 import { signOut } from '../lib/auth'
 import { cn } from '#/lib/utils'
 import type { AuthUser } from '#/types/auth'

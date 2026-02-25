@@ -113,8 +113,8 @@ export function TerminalUsers({
         // Convert to flat object for easier access
         const flatState: Record<string, PresenceState> = {}
         Object.entries(state).forEach(([key, presences]) => {
-          if (presences && presences.length > 0) {
-            flatState[key] = presences[0] as PresenceState
+          if (presences.length > 0) {
+            flatState[key] = presences[0] as unknown as PresenceState
           }
         })
         setPresenceState(flatState)
@@ -193,7 +193,7 @@ export function TerminalUsers({
         ) : (
           <div className="space-y-2">
             {allUsers.map(user => {
-              const isAttached = presenceState[user.id] !== undefined
+              const isAttached = user.id in presenceState
 
               return (
                 <div
@@ -224,7 +224,7 @@ export function TerminalUsers({
                         {user.username}
                       </span>
                       {user.isOwner && (
-                        <Crown className="w-3.5 h-3.5 text-yellow-500" title="Session Owner" />
+                        <Crown className="w-3.5 h-3.5 text-yellow-500" />
                       )}
                       {user.isCurrentUser && (
                         <Badge variant="secondary" className="text-xs">You</Badge>
